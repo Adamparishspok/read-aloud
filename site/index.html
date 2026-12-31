@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read Aloud: a Mac app that reads your documents to you</title>
+<meta name="description" content="Paste text, drop in a PDF or give it a web address, and listen. A free, open source Mac app. The voice is made on your own Mac.">
+<meta name="theme-color" content="#c3c6ca">
+<meta property="og:title" content="Read Aloud">
+<meta property="og:description" content="A free Mac app that reads your documents to you, in a voice made on your own Mac.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/app.png">
+<link rel="icon" href="/icon.png">
+<link rel="preload" href="/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url(/barlow-500.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; src: url(/barlow-600.woff2) format("woff2"); font-display: swap; }
+  :root {
+    --plate: #c3c6ca; --plate-hi: #dfe1e4; --ink: #1d1f22; --ink-soft: #43474d;
+    --glass: #0e1011; --chassis: #1b1c1f; --text: #e7e9ee; --muted: #9aa2af;
+    --wave: #5cc8c2; --amber: #ffb648;
+    --label: "Barlow Semi Condensed", "DIN Alternate", sans-serif;
+    --read: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+    --edge: clamp(20px, 5vw, 72px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; color: var(--ink); font: 500 19px/1.5 var(--label); -webkit-font-smoothing: antialiased;
+    background: var(--plate) repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 1px, rgba(0,0,0,.03) 1px 2px, transparent 2px 5px);
+  }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid #0b6b66; outline-offset: 3px; border-radius: 4px; }
+  h1, h2 { margin: 0; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+  h2 { font-size: 30px; line-height: 1.15; }
+  p { margin: 0; text-wrap: pretty; }
+
+  .top { display: flex; align-items: end; justify-content: space-between; gap: 28px 48px; flex-wrap: wrap; padding: 44px var(--edge) 34px; }
+  h1 { font-size: clamp(42px, 6.4vw, 84px); line-height: .98; max-width: 12em; }
+  .get { flex: none; }
+  .key {
+    display: inline-block; padding: 15px 26px 18px; border-radius: 7px; font-weight: 600; font-size: 21px; line-height: 1.2;
+    color: #fff; text-decoration: none; border: 1px solid #060607;
+    background: linear-gradient(180deg, #55585e 0%, #34363b 48%, #232528 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.4), 0 4px 0 #08090a, 0 7px 8px rgba(0,0,0,.35);
+    transition: transform .06s, box-shadow .06s;
+  }
+  .key:hover { background: linear-gradient(180deg, #63666d 0%, #3e4046 48%, #2a2c30 100%); }
+  .key:active { transform: translateY(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 #08090a, 0 1px 2px rgba(0,0,0,.4); }
+  .get p { margin-top: 13px; font-size: 16px; color: var(--ink-soft); }
+
+  /* ---------- the player: the app, reading this page ---------- */
+  .player { background: var(--glass); color: var(--text); border-block: 1px solid #000; box-shadow: 0 -1px 0 rgba(255,255,255,.7), 0 1px 0 rgba(255,255,255,.7); }
+  .deck { display: flex; align-items: center; gap: 22px; padding: 18px var(--edge) 20px; background: var(--chassis); border-bottom: 1px solid #000; }
+  #play {
+    position: relative; flex: none; width: 92px; height: 62px; padding: 8px 0 0; border-radius: 7px; color: #eceef1; cursor: pointer;
+    border: 1px solid #000; background: linear-gradient(180deg, #55585e 0%, #34363b 48%, #232528 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.4), 0 4px 0 #050606, 0 6px 8px #000;
+    transition: transform .06s, box-shadow .06s;
+  }
+  #play:hover { background: linear-gradient(180deg, #63666d 0%, #3e4046 48%, #2a2c30 100%); }
+  #play:active { transform: translateY(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 #050606; }
+  #play::before { content: ""; position: absolute; top: 8px; left: 50%; width: 20px; height: 5px; margin-left: -10px; border-radius: 3px; background: #10201f; box-shadow: inset 0 1px 1px #000; }
+  #play[data-on]::before { background: #9ff5ef; box-shadow: 0 0 9px 1px var(--wave); }
+  #play svg { display: block; margin: auto; }
+  .deck .say { font-size: 19px; color: var(--text); }
+  .deck :focus-visible, .script :focus-visible, #wave:focus-visible { outline-color: var(--wave); }
+  .clock {
+    margin-left: auto; padding: 10px 15px; border: 1px solid #000; border-radius: 5px; color: var(--amber); white-space: nowrap;
+    font: 500 22px/1 ui-monospace, "SF Mono", Menlo, monospace; background: linear-gradient(180deg, #070504, #160e06);
+    text-shadow: 0 0 9px rgba(255,150,30,.6); box-shadow: inset 0 2px 7px #000, 0 1px 0 rgba(255,255,255,.12);
+  }
+  .script { padding: clamp(34px, 6vw, 76px) var(--edge) clamp(30px, 5vw, 60px); font: 400 clamp(25px, 3.1vw, 41px)/1.42 var(--read); max-width: 1320px; }
+  .script span { cursor: pointer; border-radius: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: .05em .12em; margin: 0 -.12em; transition: color .2s, background-color .2s; }
+  .script span:hover { background: rgba(255,255,255,.07); }
+  .script.on span { color: var(--muted); }
+  .script.on span.now { color: #fff; background: rgba(92,200,194,.24); }
+  #wave { display: block; width: 100%; height: 84px; background: #0a0b0c; border-top: 1px solid #26282c; cursor: pointer; }
+
+  /* ---------- the rest ---------- */
+  .facts { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 56px 32px; padding: 84px var(--edge) 92px; max-width: 1480px; }
+  .shot { grid-column: 1 / span 8; margin: 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 9px; box-shadow: 0 0 0 1px #000, 0 18px 34px -10px rgba(0,0,0,.55); }
+  .does { grid-column: 9 / -1; align-self: center; }
+  .does ul { list-style: none; margin: 0; padding: 0; }
+  .does li { padding: 13px 0 14px; border-bottom: 1px solid rgba(0,0,0,.22); box-shadow: 0 1px 0 rgba(255,255,255,.5); }
+  .does li:first-child { padding-top: 0; }
+  .does li:last-child { border: 0; box-shadow: none; }
+  .setup { grid-column: 1 / span 7; }
+  .setup ol { margin: 20px 0 0; padding: 0; list-style: none; counter-reset: n; max-width: 62ch; }
+  .setup li { counter-increment: n; position: relative; padding: 0 0 20px 40px; }
+  .setup li::before { content: counter(n); position: absolute; left: 0; top: 1px; width: 25px; height: 25px; border-radius: 50%; background: var(--ink); color: var(--plate-hi); font-size: 16px; line-height: 25px; text-align: center; }
+  .updates { grid-column: 8 / -1; }
+  .updates p { margin-top: 18px; max-width: 46ch; }
+  .updates p + p { margin-top: 14px; }
+  kbd { font: inherit; padding: 1px 7px 2px; border-radius: 4px; background: var(--plate-hi); box-shadow: 0 1px 0 #7f848b, 0 0 0 1px rgba(0,0,0,.25); white-space: nowrap; }
+  footer { display: flex; flex-wrap: wrap; gap: 10px 30px; padding: 24px var(--edge) 30px; background: var(--chassis); color: #c9ced6; font-size: 17px; }
+  footer :focus-visible { outline-color: var(--wave); }
+
+  @media (max-width: 980px) {
+    .shot, .does, .setup, .updates { grid-column: 1 / -1; }
+    .facts { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-block: 48px 60px; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 18px; }
+    .top { padding-block: 30px 28px; }
+    .deck { gap: 16px; }
+    #play { width: 76px; }
+    .deck .say { font-size: 17px; line-height: 1.25; }
+    .clock { font-size: 17px; padding: 9px 10px; }
+    .clock .of { display: none; }
+    #wave { height: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Your Mac can read that to you</h1>
+  <div class="get">
+    <a class="key" href="/download">Download Read Aloud</a>
+    <p id="version">Free. For Macs with Apple silicon.</p>
+  </div>
+</header>
+
+<main>
+  <section class="player" aria-label="Hear this page read by the app">
+    <div class="deck">
+      <button id="play" aria-label="Read this page to me"></button>
+      <span class="say" id="say">Press it. This page reads itself.</span>
+      <div class="clock"><span id="at">0:00</span><span class="of"> / <span id="len">0:41</span></span></div>
+    </div>
+    <p class="script" id="script"></p>
+    <canvas id="wave" aria-hidden="true"></canvas>
+  </section>
+
+  <div class="facts">
+    <figure class="shot"><img src="/app.png" width="2160" height="1480" alt="Read Aloud reading an article. The sentence being read is lit up, and the whole reading is drawn as a waveform along the bottom."></figure>
+    <section class="does" aria-label="What it does">
+      <ul>
+        <li>Press <kbd>⌃ ⌥ R</kbd> in any app to hear the text you selected.</li>
+        <li>Give each document its own voice. It keeps your place in every one.</li>
+        <li>Play it at half speed, or up to three times faster.</li>
+        <li>Save a whole reading as one audio file for a walk.</li>
+        <li>Set a sleep timer, or have it stop at the end of the section.</li>
+        <li>Teach it how to say the names it gets wrong.</li>
+      </ul>
+    </section>
+
+    <section class="setup">
+      <h2>Setting it up</h2>
+      <ol>
+        <li>Install <a href="https://github.com/debpalash/VoiceStudio/releases/latest">VoiceStudio</a>, a separate free app that makes the voices, and open it once. Choose the small voice to start quickly.</li>
+        <li><a href="/download">Download Read Aloud</a> and drag it to Applications.</li>
+        <li>Open it, paste something and press the play key. If it asks for Python 3, install that from <a href="https://www.python.org/downloads/macos/">python.org</a>.</li>
+      </ol>
+      <p>Needs macOS 13.3 or later.</p>
+    </section>
+    <section class="updates">
+      <h2>You only download it once</h2>
+      <p>Read Aloud looks for a new version each day. It fetches only the parts that changed and puts them in place the next time you quit.</p>
+      <p>To look right away, choose Check for Updates in the app menu.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <a href="https://github.com/Adamparishspok/read-aloud">Source code on GitHub</a>
+  <a href="https://github.com/Adamparishspok/read-aloud/releases">What changed</a>
+  <span>Made by <a href="https://atomparish.com">Adam Parish</a></span>
+</footer>
+
+<script id="narration" type="application/json">{"text": ["Read Aloud is a small Mac app that reads your documents to you.", "Paste some text, drop in a PDF, or give it a web address, then press the big key.", "Each sentence lights up as it is read, so you can look away and find your place again.", "The voice is made on your own Mac, so your documents are not sent to a voice service.", "Stop halfway through, and it remembers where you were.", "This is one of the eight voices that come with VoiceStudio, the free app that does the talking."], "times": [[0.0, 5.88], [6.26, 14.45], [14.83, 21.18], [21.56, 28.37], [28.75, 33.23], [33.61, 40.4]], "length": 40.78, "peaks": [0.18, 0.57, 0.61, 0.79, 0.74, 0.74, 0.57, 0.02, 0.12, 0.66, 0.49, 0.52, 0.8, 0.8, 0.62, 0.75, 0.41, 0.75, 0.64, 0.03, 0.02, 0.98, 0.52, 0.59, 0.51, 0.62, 1.0, 0.9, 0.51, 0.51, 0.21, 0.32, 0.55, 0.38, 0.02, 0.0, 0.0, 0.39, 0.4, 0.11, 0.11, 0.55, 0.33, 0.59, 0.53, 0.1, 0.11, 0.01, 0.0, 0.38, 0.99, 0.45, 0.56, 0.58, 0.29, 0.32, 0.61, 0.51, 0.02, 0.01, 0.08, 0.64, 0.57, 0.65, 0.79, 0.49, 0.71, 0.65, 0.4, 0.43, 0.1, 0.05, 0.01, 0.1, 0.77, 0.7, 0.16, 0.61, 0.14, 0.45, 0.51, 0.37, 0.13, 0.24, 0.13, 0.0, 0.0, 0.4, 0.55, 0.3, 0.68, 0.54, 0.47, 0.2, 0.95, 0.73, 0.74, 0.93, 0.94, 0.52, 0.74, 0.55, 0.54, 0.3, 0.02, 0.05, 0.6, 0.59, 0.62, 0.76, 0.58, 0.92, 0.74, 0.42, 0.57, 0.82, 0.8, 0.66, 0.06, 0.54, 0.26, 0.48, 0.52, 0.3, 0.03, 0.0, 0.0, 0.62, 0.39, 0.63, 0.37, 0.44, 0.46, 0.53, 0.55, 0.59, 0.48, 0.54, 0.47, 0.46, 0.42, 0.55, 0.19, 0.02, 0.01, 0.6, 0.61, 0.57, 0.69, 0.38, 0.45, 0.43, 0.69, 0.44, 0.97, 0.07, 0.54, 0.49, 0.19, 0.52, 0.47, 0.44, 0.19, 0.33, 0.26, 0.08, 0.06, 0.0, 0.0, 0.14, 0.26, 0.87, 0.75, 0.49, 0.65, 0.55, 0.56, 0.14, 0.55, 0.46, 0.04, 0.02, 0.92, 0.9, 0.77, 0.73, 0.99, 0.6, 0.54, 0.59, 0.9, 0.55, 0.49, 0.69, 0.27, 0.01, 0.0, 0.0, 0.37, 0.45, 0.12, 0.44, 0.43, 0.62, 0.63, 0.33, 0.46, 0.36, 0.24, 0.49, 0.32, 0.35, 0.48, 0.31, 0.46, 0.42, 0.32, 0.17, 0.34, 0.41, 0.35, 0.04, 0.01, 0.0, 0.34, 0.13, 0.46, 1.0, 0.53, 0.03, 0.5, 0.54, 0.24, 0.31, 0.42, 0.22, 0.16, 0.04, 0.0, 0.0]}</script>
+<script>
+const N = JSON.parse(document.getElementById('narration').textContent);
+const $ = id => document.getElementById(id);
+const play = $('play'), script = $('script'), wave = $('wave');
+const audio = new Audio();
+audio.preload = 'none';
+audio.src = '/narration.m4a';
+const ICON = {
+  play: '<svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L5.2 1.5a.8.8 0 0 0-1.2.7z" fill="currentColor"/></svg>',
+  pause: '<svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2" width="4" height="12" rx="1" fill="currentColor"/><rect x="9.500" y="2" width="4" height="12" rx="1" fill="currentColor"/></svg>',
+};
+const time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const spans = N.text.map((t, i) => {
+  const s = document.createElement('span');
+  s.textContent = t;
+  s.addEventListener('click', () => start(N.times[i][0]));
+  script.append(s, ' ');
+  return s;
+});
+$('len').textContent = time(N.length);
+
+let begun = false;
+function start(from) {
+  begun = true;
+  if (from !== undefined) audio.currentTime = from;
+  audio.play().catch(() => { $('say').textContent = 'The sound did not load. Press again.'; });
+}
+play.addEventListener('click', () => audio.paused ? start() : audio.pause());
+wave.addEventListener('click', e => start(e.offsetX / wave.clientWidth * N.length));
+
+function draw() {
+  const dpr = devicePixelRatio || 1, w = wave.clientWidth, h = wave.clientHeight, g = wave.getContext('2d');
+  if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const step = w / N.peaks.length, at = audio.currentTime / N.length * w;
+  N.peaks.forEach((p, i) => {
+    const x = i * step, bar = Math.max(2, p * (h - 22));
+    g.fillStyle = x < at ? '#5cc8c2' : '#2c6567';
+    g.fillRect(x, (h - bar) / 2, Math.max(1, step - 1.5), bar);
+  });
+  if (begun) { g.fillStyle = '#ffb648'; g.fillRect(at - 1, 0, 2, h); }
+}
+function show() {
+  const t = audio.currentTime, now = N.times.findIndex((x, i) => t < (N.times[i + 1] || [Infinity])[0]);
+  script.classList.toggle('on', begun);
+  spans.forEach((s, i) => s.classList.toggle('now', begun && i === now));
+  $('at').textContent = time(t);
+  draw();
+}
+function state() {
+  const on = !audio.paused;
+  play.innerHTML = on ? ICON.pause : ICON.play;
+  play.toggleAttribute('data-on', on);
+  play.setAttribute('aria-label', on ? 'Pause' : 'Read this page to me');
+  if (begun) $('say').textContent = on ? 'Reading. Click a sentence to jump to it.' : 'Paused.';
+}
+function tick() { show(); if (!audio.paused) requestAnimationFrame(tick); }
+audio.addEventListener('play', () => { state(); tick(); });
+audio.addEventListener('pause', state);
+audio.addEventListener('seeked', show);
+audio.addEventListener('ended', () => { begun = false; audio.currentTime = 0; state(); show(); $('say').textContent = 'That was the app. Press to hear it again.'; });
+addEventListener('resize', draw);
+state(); draw();
+
+// The version on offer, from GitHub. The line above it still stands if this fails.
+fetch('https://api.github.com/repos/Adamparishspok/read-aloud/releases/latest').then(r => r.ok ? r.json() : null).then(r => {
+  const zip = r && r.assets.find(a => a.name === 'Read-Aloud.zip');
+  if (zip) $('version').textContent = `Free. Version ${r.tag_name.slice(1)}, ${(zip.size / 1e6).toFixed(1)} MB, for Macs with Apple silicon.`;
+}).catch(() => {});
+</script>
+</body>
+</html>

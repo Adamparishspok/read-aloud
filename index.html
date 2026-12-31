@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Read Aloud</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1b1c1f;        /* chassis: black powder coat */
+    --panel: #0e1011;     /* the script, behind glass */
+    --well: #0a0b0c;      /* recessed fields */
+    --raised: #2a2c30;
+    --line: #34373c;
+    --plate: #b9bcc1;     /* brushed aluminium faceplate */
+    --ink: #1d1f22;       /* engraving on the faceplate */
+    --label: "DIN Alternate", "DIN Condensed", "Avenir Next Condensed", var(--ui);
+    --text: #e7e9ee;
+    --muted: #8d95a3;
+    --faint: #5d6472;
+    --wave: #5cc8c2;      /* waveform teal */
+    --wave-dim: #2c6567;
+    --head: #f5b83d;      /* playhead amber */
+    --danger: #ff8370;
+    --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    --read: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+    --digits: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.4 var(--ui); -webkit-font-smoothing: antialiased;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto;
+    -webkit-user-select: none; user-select: none; cursor: default; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--wave); outline-offset: 2px; }
+
+  /* ---------- transport ---------- */
+  .transport {
+    display: flex; align-items: center; gap: 18px;
+    padding: 10px 18px 12px; border-bottom: 1px solid var(--line);
+  }
+  .keys { display: flex; align-items: center; gap: 8px; }
+  .play {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--wave); color: #0d2523;
+    display: grid; place-items: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 2px rgba(0,0,0,.5);
+  }
+  .play:not(:disabled):hover { background: #6fd6d0; }
+  .play:not(:disabled):active { transform: scale(.95); }
+  .play:disabled { background: var(--raised); color: var(--faint); box-shadow: none; }
+  .tbtn {
+    width: 34px; height: 34px; border-radius: 8px; color: var(--text);
+    background: var(--raised); border: 1px solid var(--line);
+    display: grid; place-items: center;
+  }
+  .tbtn:not(:disabled):hover { background: #303540; }
+  .tbtn:not(:disabled):active { transform: scale(.95); }
+  .tbtn:disabled { color: var(--faint); background: none; }
+  .clock {
+    font: 500 24px/1 var(--digits); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+    background: var(--well); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 14px; white-space: nowrap;
+  }
+  .clock .of, .clock #total { color: var(--faint); }
+  .clock .of { margin: 0 .35em; }
+  .spacer { flex: 1; }
+  .wpm { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wpm b { color: var(--text); font-weight: 600; }
+  .speed { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .speed input { width: 150px; accent-color: var(--wave); }
+  .speed output { font: 600 13px var(--digits); color: var(--text); min-width: 3.4em; text-align: right; }
+
+  /* ---------- workspace ---------- */
+  .work { display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .side { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  .tabs { display: flex; gap: 2px; margin: 10px 10px 4px; padding: 2px; border-radius: 8px; background: var(--well); border: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 5px 4px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .tabs button[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: 0 1px 1px rgba(0,0,0,.4); }
+  .voices, .docs, .outline { overflow-y: auto; padding: 0 8px 12px; }
+  .doctools { display: flex; gap: 6px; margin: 6px 0 2px; }
+  .doctools input, .doctools select, .sleep select, .docvoice select, .prefs textarea {
+    font: inherit; color: var(--text); background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px;
+  }
+  .doctools input { flex: 1; min-width: 0; -webkit-user-select: text; user-select: text; }
+  .doctools input::placeholder, .prefs textarea::placeholder { color: var(--faint); }
+  .doctools select { flex: none; max-width: 88px; }
+  .outline ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .sec { display: block; width: 100%; text-align: left; padding: 7px 10px 8px 12px; border-radius: 7px; position: relative; }
+  .sec:hover { background: rgba(255,255,255,.04); }
+  .sec.on { background: var(--raised); font-weight: 600; }
+  .sec.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--wave); }
+  .sec .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sec .bar { display: block; height: 2px; border-radius: 2px; background: var(--line); margin-top: 6px; overflow: hidden; }
+  .sec .bar i { display: block; height: 100%; background: var(--wave); border-radius: 2px; }
+  .prefs { margin-top: 8px; border-top: 1px solid var(--line); }
+  .prefs .check { display: flex; gap: 8px; align-items: flex-start; margin: 4px 8px 0; color: var(--text); line-height: 1.35; }
+  .prefs .check input { margin: 2px 0 0; accent-color: var(--wave); }
+  .prefs textarea { display: block; width: calc(100% - 16px); margin: 0 8px; resize: vertical; min-height: 84px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+  .prefs p { margin: 6px 8px 0; color: var(--faint); font-size: 12px; line-height: 1.4; }
+  .sleep { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+  body.dropping .script { outline: 2px dashed var(--wave); outline-offset: -8px; }
+  .docs ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .doc { display: flex; align-items: flex-start; border-radius: 7px; position: relative; }
+  .doc:hover { background: rgba(255,255,255,.04); }
+  .doc.on { background: var(--raised); }
+  .doc.on::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--wave); }
+  .doc .open { flex: 1; min-width: 0; text-align: left; padding: 9px 4px 10px 12px; border-radius: 7px; }
+  .doc .name { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc .meta { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc .bar { display: block; height: 3px; border-radius: 2px; background: var(--line); margin-top: 7px; overflow: hidden; }
+  .doc .bar i { display: block; height: 100%; background: var(--wave); border-radius: 2px; }
+  .doc.finished .bar i { background: var(--faint); }
+  .doc .act { flex: none; width: 24px; height: 24px; margin: 8px 0 0; border-radius: 6px; color: var(--faint); display: none; place-items: center; }
+  .doc .act:last-child { margin-right: 6px; }
+  .doc:hover .act, .doc:focus-within .act { display: grid; }
+  .doc .act:hover { color: var(--text); background: rgba(255,255,255,.08); }
+  .archived-toggle { margin: 10px 4px 0; padding: 5px 8px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .archived-toggle:hover { color: var(--text); background: var(--raised); }
+  #status .link-btn { color: var(--wave); padding: 0 6px; }
+  .voices h2 {
+    margin: 12px 8px 6px; font-size: 11px; font-weight: 600; color: var(--muted);
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .voices h2 span { font-weight: 400; color: var(--faint); }
+  .voices ul { list-style: none; margin: 0; padding: 0; }
+  .voice { display: flex; align-items: center; border-radius: 7px; position: relative; }
+  .voice:hover { background: rgba(255,255,255,.04); }
+  .voice.on { background: var(--raised); }
+  .voice.on::before {
+    content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px;
+    border-radius: 2px; background: var(--wave);
+  }
+  .pv {
+    flex: none; width: 26px; height: 26px; margin: 4px 2px 4px 8px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line);
+  }
+  .pv:hover { color: var(--text); border-color: var(--faint); }
+  .voice[data-state="playing"] .pv { color: #0d2523; background: var(--head); border-color: var(--head); }
+  .voice[data-state="loading"] .pv { border-color: transparent; }
+  .pick {
+    flex: 1; min-width: 0; text-align: left; padding: 8px 10px 8px 6px; border-radius: 7px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .voice.on .pick { font-weight: 600; }
+  .spin { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { margin: 14px 8px; color: var(--muted); line-height: 1.5; }
+  .empty a { color: var(--wave); }
+
+  .script { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--panel); }
+  .scriptbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 18px; color: var(--muted); border-bottom: 1px solid var(--line); min-height: 38px;
+    font-variant-numeric: tabular-nums;
+  }
+  .scriptbar { position: relative; }
+  .prepnote { margin-left: 10px; color: var(--wave); }
+  .prepnote svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 5px; }
+  .prepnote.done { color: var(--muted); }
+  .prepbar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
+  .prepbar i { display: block; height: 100%; background: var(--wave); transition: width .6s ease-out; }
+  .prepbar.starting i { width: 18% !important; animation: slide 1.4s ease-in-out infinite alternate; }
+  @keyframes slide { from { transform: translateX(-20%); } to { transform: translateX(480%); } }
+  #reader.idle.prepknown .s.pending { color: var(--muted); }
+  .clip.making { background-size: 17px 17px; animation: stripes .7s linear infinite; }
+  @keyframes stripes { to { background-position: 17px 0; } }
+  .docvoice { margin-right: 6px; white-space: nowrap; }
+  .docvoice select { max-width: 230px; margin-left: 6px; }
+  .link-btn { color: var(--muted); padding: 3px 8px; border-radius: 6px; }
+  .link-btn:hover { color: var(--text); background: var(--raised); }
+  .link-btn:disabled { color: var(--faint); background: none; }
+  #text, #reader {
+    width: 100%; height: 100%; margin: 0; border: 0; background: transparent; color: var(--text);
+    padding: 26px max(28px, calc((100% - 660px) / 2)) 40px;
+    font: 18px/1.65 var(--read); overflow-y: auto;
+    -webkit-user-select: text; user-select: text; cursor: text;
+  }
+  #text { resize: none; display: block; outline: none; }
+  #text:focus-visible { outline: none; }
+  #text::placeholder { color: var(--faint); }
+  #reader > * { margin: 0 0 .8em; }
+  #reader > :first-child { margin-top: 0; }
+  #reader h2 { font-size: 1.35em; line-height: 1.25; margin-top: 1.1em; }
+  #reader h3 { font-size: 1.12em; line-height: 1.3; margin-top: 1em; }
+  #reader .li { display: flex; gap: .55em; margin-bottom: .35em; }
+  #reader .li .mark { color: var(--muted); flex: none; min-width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  #reader blockquote { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); }
+  #reader pre { font: 13px/1.5 var(--digits); overflow-x: auto; padding: 10px 12px; border-radius: 8px; background: var(--well); color: var(--muted); }
+  #reader code { font: .82em var(--digits); background: var(--well); padding: 1px 5px; border-radius: 4px; }
+  #reader hr { border: 0; border-top: 1px solid var(--line); }
+  #reader .tablewrap { overflow-x: auto; }
+  #reader table { width: 100%; border-collapse: collapse; font: 14px/1.45 var(--ui); }
+  #reader th, #reader td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
+  #reader th:last-child, #reader td:last-child { padding-right: 0; }
+  #reader th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  #reader .s { cursor: pointer; }
+  #reader .s.pending { color: var(--faint); }
+  #reader.idle .s { cursor: text; }
+  #reader.idle .s.pending { color: inherit; }
+  #reader .s.now { background: rgba(92,200,194,.18); color: #fff; border-radius: 3px; box-shadow: 0 0 0 2px rgba(92,200,194,.18); }
+  #reader .tablewrap.s.now { box-shadow: 0 0 0 6px rgba(92,200,194,.18); }
+  #reader .unspoken { color: var(--muted); }
+  #reader .s.link { text-decoration: underline; }
+
+  /* ---------- timeline ---------- */
+  .timeline {
+    position: relative; height: 104px; margin: 0; background: var(--well);
+    border-top: 1px solid var(--line); display: flex; overflow: hidden;
+  }
+  .timeline .hint { margin: auto; color: var(--faint); }
+  .clip {
+    position: relative; flex: 1 1 0; min-width: 0; margin: 8px 0;
+    border-left: 1px solid var(--well); background: rgba(92,200,194,.07); cursor: pointer;
+  }
+  .clip:first-child { border-left: 0; }
+  .clip:hover { background: rgba(92,200,194,.12); }
+  .clip.now { background: rgba(92,200,194,.16); }
+  .clip.pending {
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 6px, transparent 6px 12px);
+  }
+  .clip canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #head {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px;
+    background: var(--head); pointer-events: none; will-change: transform;
+  }
+  #head::before {
+    content: ""; position: absolute; top: 0; left: -5px;
+    border: 6px solid transparent; border-top: 8px solid var(--head); border-bottom: 0;
+  }
+  .statusbar {
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 6px 18px 8px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg);
+    font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status.error { color: var(--danger); }
+  .keys-hint { color: var(--faint); white-space: nowrap; }
+  kbd { font: 11px var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin: 0 2px 0 8px; }
+
+  @media (max-width: 700px) {
+    .work { grid-template-columns: 1fr; grid-template-rows: 168px minmax(0, 1fr); }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); }
+    .wpm, .keys-hint, .sleep { display: none; }
+    .speed input { width: 96px; }
+    .clock { font-size: 19px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .prepbar.starting i, .clip.making { animation: none; }
+    .spin { animation-duration: 2.4s; }
+    .play:active, .tbtn:active { transform: none !important; }
+  }
+
+  /* =====================================================================
+     Hardware skin: a rack unit. Brushed aluminium faceplate on top, black
+     powder-coated chassis, the script and the waveform behind glass.
+     ===================================================================== */
+  body { background: var(--bg); }
+
+  /* ---------- faceplate ---------- */
+  .transport {
+    position: relative; gap: 20px; padding: 14px 36px 16px; color: var(--ink);
+    border-bottom: 1px solid #000;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.035) 1px 2px, transparent 2px 5px),
+      linear-gradient(180deg, #dcdee1 0%, var(--plate) 48%, #9fa3a9 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(0,0,0,.4), 0 3px 8px rgba(0,0,0,.65);
+    z-index: 2;
+  }
+  /* four rack screws */
+  .transport::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    --screw: radial-gradient(circle, #f4f5f6 0 18%, #9a9ea4 55%, #4d5156 100%);
+    --slot: linear-gradient(55deg, transparent 44%, #2a2c30 44% 56%, transparent 56%);
+    background:
+      var(--slot) 12px 9px / 11px 11px no-repeat, var(--screw) 12px 9px / 11px 11px no-repeat,
+      var(--slot) 12px calc(100% - 9px) / 11px 11px no-repeat, var(--screw) 12px calc(100% - 9px) / 11px 11px no-repeat,
+      var(--slot) calc(100% - 12px) 9px / 11px 11px no-repeat, var(--screw) calc(100% - 12px) 9px / 11px 11px no-repeat,
+      var(--slot) calc(100% - 12px) calc(100% - 9px) / 11px 11px no-repeat, var(--screw) calc(100% - 12px) calc(100% - 9px) / 11px 11px no-repeat;
+    -webkit-mask: radial-gradient(circle 5.5px at 17.5px 14.5px, #000 98%, transparent),
+      radial-gradient(circle 5.5px at 17.5px calc(100% - 14.5px), #000 98%, transparent),
+      radial-gradient(circle 5.5px at calc(100% - 17.5px) 14.5px, #000 98%, transparent),
+      radial-gradient(circle 5.5px at calc(100% - 17.5px) calc(100% - 14.5px), #000 98%, transparent);
+    filter: drop-shadow(0 1px 0 rgba(255,255,255,.7));
+  }
+
+  /* tape-deck keys, sunk into a bay */
+  .keys {
+    gap: 4px; padding: 5px 5px 8px; border-radius: 8px; background: #121315;
+    box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255,255,255,.75);
+  }
+  .play, .tbtn {
+    position: relative; width: 46px; height: 42px; border-radius: 5px; color: #dcdee2;
+    border: 1px solid #060607;
+    background: linear-gradient(180deg, #55585e 0%, #34363b 48%, #232528 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.4), 0 3px 0 #08090a, 0 5px 6px rgba(0,0,0,.5);
+    transition: transform .06s, box-shadow .06s;
+  }
+  .play { width: 60px; }
+  .play:not(:disabled):hover, .tbtn:not(:disabled):hover { background: linear-gradient(180deg, #5f6268 0%, #3b3d42 48%, #27292c 100%); }
+  .play:not(:disabled):active, .tbtn:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.4), 0 0 0 #08090a, 0 1px 2px rgba(0,0,0,.5);
+  }
+  .play:disabled, .tbtn:disabled { color: #6c7076; background: linear-gradient(180deg, #45484d 0%, #2d2f33 48%, #202224 100%); border: 1px solid #060607; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.4), 0 3px 0 #08090a; }
+  .play svg, .tbtn svg { margin-top: 5px; filter: drop-shadow(0 -1px 0 rgba(0,0,0,.6)); }
+  /* the lamp on the play key: lit while reading, amber while paused */
+  .play::after {
+    content: ""; position: absolute; top: 5px; left: 50%; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px;
+    background: #10201f; box-shadow: inset 0 1px 1px #000;
+  }
+  .play[aria-label="Pause"]::after { background: #9ff5ef; box-shadow: 0 0 7px 1px var(--wave), inset 0 0 1px #fff; }
+  .play[aria-label="Resume"]::after { background: #ffd27a; box-shadow: 0 0 7px 1px var(--head), inset 0 0 1px #fff; }
+
+  /* time counter: amber digits behind smoked glass */
+  .clock {
+    position: relative; padding: 11px 16px 10px; border-radius: 4px; border: 1px solid #000; color: #ffb648;
+    background: linear-gradient(180deg, #070504, #160e06);
+    text-shadow: 0 0 9px rgba(255,150,30,.7), 0 0 1px rgba(255,200,120,.9);
+    box-shadow: inset 0 2px 7px #000, 0 1px 0 rgba(255,255,255,.75), 0 -1px 0 rgba(0,0,0,.25);
+  }
+  .clock .of, .clock #total { color: #8c5a1a; text-shadow: none; }
+  .clock::after, .vu::after, .timeline::after {   /* the glass */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(172deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.03) 38%, transparent 39%);
+  }
+
+  /* VU meter */
+  .vu {
+    position: relative; width: 124px; height: 62px; border-radius: 4px; overflow: hidden; flex: none;
+    border: 1px solid #000; background: radial-gradient(120% 130% at 50% 110%, #fff3cf 0%, #efdca4 55%, #c9b278 100%);
+    box-shadow: inset 0 2px 8px rgba(60,40,0,.55), 0 1px 0 rgba(255,255,255,.75), 0 -1px 0 rgba(0,0,0,.25);
+  }
+  .vu svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .vu b { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 700 9px var(--label); letter-spacing: .08em; color: #3b2f17; }
+  #needle {
+    position: absolute; left: 50%; bottom: -27px; width: 1.5px; height: 80px; margin-left: -.75px; border-radius: 1px;
+    background: #1a1410; transform-origin: 50% 100%; transform: rotate(-42deg);
+    transition: transform .11s linear; box-shadow: 2px 1px 2px rgba(60,40,0,.35);
+  }
+
+  /* engraved legends and small readouts */
+  .sleep, .speed, .wpm {
+    font: 600 11px var(--label); letter-spacing: .07em; text-transform: uppercase; color: var(--ink);
+    text-shadow: 0 1px 0 rgba(255,255,255,.65);
+  }
+  .wpm b, .speed output {
+    display: inline-block; font: 600 13px var(--digits); letter-spacing: 0; color: var(--wave); text-shadow: 0 0 7px rgba(92,200,194,.6);
+    background: #07100f; border: 1px solid #000; border-radius: 3px; padding: 3px 7px; margin-right: 4px;
+    box-shadow: inset 0 1px 4px #000, 0 1px 0 rgba(255,255,255,.75);
+  }
+  .speed output { margin: 0; min-width: 4.6em; }
+  .sleep select {
+    text-transform: none; letter-spacing: 0; font: 12px var(--ui); color: #d9dbde; background: #131416; border: 1px solid #000;
+    border-radius: 4px; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.75); text-shadow: none;
+  }
+  /* speed fader */
+  .speed input { -webkit-appearance: none; appearance: none; width: 160px; height: 30px; background: transparent; margin: 0; }
+  .speed input::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 3px; background: #0b0c0d; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.8);
+  }
+  .speed input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 17px; height: 30px; margin-top: -12px; border-radius: 3px; border: 1px solid #050506;
+    background: linear-gradient(180deg, #5a5d63 0%, #2c2e32 42%, #f3f3f1 42% 55%, #2c2e32 55%, #1d1f21 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 4px rgba(0,0,0,.6);
+  }
+
+  /* ---------- chassis: side panel ---------- */
+  .side {
+    border-right: 1px solid #000; box-shadow: inset -1px 0 0 rgba(255,255,255,.05);
+    background: radial-gradient(rgba(255,255,255,.028) 1px, transparent 1.2px) 0 0 / 3px 3px, var(--bg);
+  }
+  .tabs { gap: 3px; padding: 4px 4px 6px; border-radius: 7px; background: #0d0e0f; border: 0; box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255,255,255,.07); }
+  .tabs button {
+    border-radius: 4px; color: #b9bcc1; border: 1px solid #050506;
+    background: linear-gradient(180deg, #4a4d52, #2c2e32 55%, #222426);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #050506;
+  }
+  .tabs button[aria-selected="true"] {
+    font-weight: 600; color: var(--wave); text-shadow: 0 0 7px rgba(92,200,194,.55);
+    background: linear-gradient(180deg, #1c1d20, #27292c); transform: translateY(2px);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,.8), 0 0 0 #050506;
+  }
+  .voices h2, .prefs h2 { font: 600 11px var(--label); letter-spacing: .07em; text-transform: uppercase; color: #8b8f96; text-shadow: 0 -1px 0 #000; }
+  .voices h2 span { text-transform: none; letter-spacing: 0; font-family: var(--ui); }
+  .voice.on, .doc.on, .sec.on {
+    background: linear-gradient(180deg, #101113, #17181a);
+    box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.06);
+  }
+  /* the selected row gets a lit lamp, not a stripe */
+  .voice.on::before, .doc.on::before, .sec.on::before {
+    top: 50%; bottom: auto; left: 2px; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e6fffd, var(--wave) 55%, #1c6b67);
+    box-shadow: 0 0 6px 1px rgba(92,200,194,.8);
+  }
+  .doc.on::before { top: 17px; }
+  .pv {
+    color: #c9ccd0; border: 1px solid #050506;
+    background: radial-gradient(circle at 50% 25%, #55585e, #2a2c30 60%, #1d1f21);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 2px 2px rgba(0,0,0,.6);
+  }
+  .pv:hover { color: #fff; border-color: #050506; }
+  .pv:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+  .voice[data-state="playing"] .pv { color: #2a1a00; background: radial-gradient(circle at 50% 30%, #ffe3a6, var(--head) 60%, #b97a10); border-color: #050506; box-shadow: 0 0 9px rgba(245,184,61,.7); }
+  .voice[data-state="loading"] .pv { border-color: #050506; }
+  .doc .bar, .sec .bar { background: #050506; box-shadow: 0 1px 0 rgba(255,255,255,.06); }
+  .doc .bar i, .sec .bar i, .prepbar i { box-shadow: 0 0 6px rgba(92,200,194,.7); }
+  .doc.finished .bar i { box-shadow: none; }
+  .doctools input, .doctools select, .docvoice select, .prefs textarea {
+    border: 1px solid #000; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.07);
+  }
+
+  /* ---------- the script, behind glass ---------- */
+  .script { position: relative; background: radial-gradient(140% 90% at 50% 0%, #15181a 0%, var(--panel) 60%); }
+  .script::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 10px 22px -8px #000, inset 0 -10px 22px -10px #000, inset 8px 0 16px -10px #000; }
+  .scriptbar {
+    border-bottom: 1px solid #000; color: #a9adb3;
+    background: linear-gradient(180deg, #33363a, #232528);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 5px rgba(0,0,0,.5); z-index: 1;
+  }
+  .scriptbar .link-btn {
+    color: #d3d6da; padding: 3px 10px; border-radius: 4px; border: 1px solid #050506; margin-left: 4px;
+    background: linear-gradient(180deg, #505358, #303236 55%, #26282b);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #050506;
+  }
+  .scriptbar .link-btn:hover { color: #fff; background: linear-gradient(180deg, #5a5d62, #36383c 55%, #2a2c2f); }
+  .scriptbar .link-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+  .scriptbar .link-btn:disabled { color: var(--wave); background: #111214; box-shadow: inset 0 1px 3px #000; }
+  .docvoice { font: 600 11px var(--label); letter-spacing: .07em; text-transform: uppercase; }
+  .docvoice select { text-transform: none; letter-spacing: 0; font: 12px var(--ui); }
+  #reader .s.now { background: rgba(92,200,194,.16); box-shadow: 0 0 0 2px rgba(92,200,194,.16), 0 0 18px rgba(92,200,194,.18); }
+
+  /* ---------- scope: the reading as a waveform ---------- */
+  .timeline {
+    height: 112px; border: solid var(--bg); border-width: 9px 12px 7px; border-radius: 0;
+    background:
+      linear-gradient(rgba(92,200,194,.075) 1px, transparent 1px) 0 -1px / 100% 24px,
+      linear-gradient(90deg, rgba(92,200,194,.06) 1px, transparent 1px) -1px 0 / 48px 100%,
+      radial-gradient(ellipse at 50% 50%, #0b1716 0%, #040707 85%);
+    box-shadow: inset 0 3px 12px #000, inset 0 0 0 1px #000;
+    outline: 1px solid rgba(255,255,255,.06); outline-offset: 0;
+  }
+  .timeline .hint { color: #3f8f8a; text-shadow: 0 0 8px rgba(92,200,194,.35); font-family: var(--digits); font-size: 12px; }
+  .clip { margin: 0; border-left: 1px solid rgba(92,200,194,.16); background: transparent; }
+  .clip:hover { background: rgba(92,200,194,.07); }
+  .clip.now { background: rgba(92,200,194,.09); }
+  .clip.pending { background-image: repeating-linear-gradient(135deg, rgba(92,200,194,.05) 0 6px, transparent 6px 12px); background-color: transparent; }
+  .clip canvas { filter: drop-shadow(0 0 3px rgba(92,200,194,.75)); }
+  #head { box-shadow: 0 0 9px 1px rgba(245,184,61,.8); z-index: 1; }
+
+  /* ---------- bottom rail ---------- */
+  .statusbar { border-top: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); align-items: center; padding: 7px 18px 9px; }
+  kbd {
+    font: 600 10px var(--ui); color: #26282b; border: 1px solid #050506; border-radius: 3px; padding: 1px 5px 2px;
+    background: linear-gradient(180deg, #f3f3f0, #cfcfca); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #050506;
+  }
+
+  @media (max-width: 1040px) { .vu { display: none; } }
+  @media (max-width: 700px) { .transport { padding: 12px 30px 14px; gap: 12px; } .play { width: 50px; } .tbtn { width: 38px; } }
+  @media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
+
+  /* The window opens 1080 wide: keep everything inside it, and drop the least needed controls as it narrows. */
+  body { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1300px) { .wpm { display: none; } .speed input { width: 110px; } }
+  @media (max-width: 1120px) { .speed input { width: 72px; } }
+  @media (max-width: 960px) { .vu { display: none; } }
+  @media (max-width: 940px) { .sleep { display: none; } }
+  @media (max-width: 740px) { .clock .of, .clock #total { display: none; } }
+</style>
+</head>
+<body>
+<header class="transport">
+  <div class="keys">
+    <button id="play" class="play" aria-label="Read" title="Read (⌘ Return)"></button>
+    <button id="stop" class="tbtn" aria-label="Stop" title="Stop (Esc)" disabled>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>
+    </button>
+    <button id="back" class="tbtn" aria-label="Back a sentence" title="Back a sentence (←). Hold Shift for a section." disabled>
+      <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M7 1 2 6l5 5M12.500 1l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="fwd" class="tbtn" aria-label="Forward a sentence" title="Forward a sentence (→). Hold Shift for a section." disabled>
+      <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="m7 1 5 5-5 5M1.500 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <div class="clock" role="timer" aria-label="Time read and total time">
+    <span id="elapsed">0:00</span><span class="of">/</span><span id="total">0:00</span>
+  </div>
+  <div class="vu" aria-hidden="true"><svg id="vuscale" viewBox="0 0 120 60"></svg><i id="needle"></i><b>VU</b></div>
+  <div class="spacer"></div>
+  <label class="sleep">Sleep timer
+    <select id="sleep">
+      <option value="off">Off</option>
+      <option value="section">End of section</option>
+      <option value="15">15 minutes</option>
+      <option value="30">30 minutes</option>
+      <option value="45">45 minutes</option>
+      <option value="60">60 minutes</option>
+    </select>
+  </label>
+  <span class="wpm"><b id="wpm">150</b> words a minute</span>
+  <label class="speed" title="Double-click to go back to 1×">Speed
+    <input id="speed" type="range" min="0.5" max="3" step="0.05" value="1">
+    <output id="speedOut">1.00×</output>
+  </label>
+</header>
+
+<div class="work">
+  <nav class="side" aria-label="Documents and voices">
+    <div class="tabs" role="tablist">
+      <button id="tab-docs" role="tab" aria-controls="docs" aria-selected="false">Documents</button>
+      <button id="tab-outline" role="tab" aria-controls="outline" aria-selected="false">Outline</button>
+      <button id="tab-voices" role="tab" aria-controls="voices" aria-selected="true">Voices</button>
+    </div>
+    <div class="docs" id="docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
+      <div class="doctools" id="doctools" hidden>
+        <input id="docfind" type="search" placeholder="Search" aria-label="Search documents" spellcheck="false">
+        <select id="docsort" aria-label="Sort documents">
+          <option value="recent">Recent</option>
+          <option value="title">Title</option>
+          <option value="progress">Unfinished</option>
+        </select>
+      </div>
+      <div id="doclist"></div>
+    </div>
+    <div class="outline" id="outline" role="tabpanel" aria-labelledby="tab-outline" hidden></div>
+    <div class="voices" id="voices" role="tabpanel" aria-labelledby="tab-voices">
+      <div id="voicelist"><p class="empty">Loading voices…</p></div>
+      <div class="prefs">
+        <h2>Skipped parts</h2>
+        <label class="check"><input type="checkbox" id="cue"> Say “table omitted” or “code omitted” when one is skipped</label>
+        <h2>Pronunciations <span>one a line</span></h2>
+        <textarea id="says" rows="4" spellcheck="false" aria-label="Pronunciations" placeholder="SDK = S D K&#10;nginx = engine X"></textarea>
+        <p>Written the way it should be said. Used from the next time you press Read.</p>
+      </div>
+    </div>
+  </nav>
+  <section class="script">
+    <div class="scriptbar">
+      <span><span id="count">No text yet</span><span id="prepnote" class="prepnote" hidden></span></span>
+      <div class="prepbar" id="prepbar" hidden><i></i></div>
+      <span>
+        <label class="docvoice" id="docvoicewrap" title="The voice this document is read in" hidden>Voice<select id="docvoice"></select></label>
+        <button id="export" class="link-btn" title="Saves the whole reading as one audio file in Downloads" hidden>Save audio</button>
+        <button id="edit" class="link-btn" hidden>Edit text</button>
+        <button id="clear" class="link-btn" hidden>New document</button>
+      </span>
+    </div>
+    <textarea id="text" placeholder="Paste text, markdown or a web address here. You can also drop a text, markdown or PDF file." autofocus spellcheck="false"></textarea>
+    <div id="reader" hidden></div>
+  </section>
+</div>
+
+<div class="timeline" id="timeline" aria-label="Reading timeline">
+  <span class="hint">The reading appears here as a waveform. Click it to jump around.</span>
+</div>
+<footer class="statusbar">
+  <span id="status" role="status"></span>
+  <span class="keys-hint"><kbd>Space</kbd>pause <kbd>← →</kbd>sentence <kbd>⇧ ← →</kbd>section <kbd>⌘ Return</kbd>read <kbd>Esc</kbd>stop</span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const textEl = $('text'), reader = $('reader'), playBtn = $('play'), stopBtn = $('stop');
+const voicesEl = $('voicelist'), speedEl = $('speed'), speedOut = $('speedOut'), statusEl = $('status');
+const timeline = $('timeline'), countEl = $('count'), clearBtn = $('clear'), editBtn = $('edit'), exportBtn = $('export');
+const backBtn = $('back'), fwdBtn = $('fwd'), sleepEl = $('sleep'), outlineEl = $('outline');
+
+const ICON = {
+  play: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L5.200 1.500A.8.8 0 0 0 4 2.200z" fill="currentColor"/></svg>',
+  pause: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.500" y="2" width="4" height="12" rx="1" fill="currentColor"/><rect x="9.500" y="2" width="4" height="12" rx="1" fill="currentColor"/></svg>',
+  smallPlay: '<svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L5.200 1.500A.8.8 0 0 0 4 2.200z" fill="currentColor"/></svg>',
+  smallStop: '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>',
+  spinner: '<svg class="spin" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="26 12"/></svg>',
+};
+
+const audio = new Audio();
+audio.preservesPitch = true;
+
+let chunks = [];      // [{text, url, els, lens, starts, title, level, clip, canvas, peaks, secs, words}]
+let idleChunks = [];  // the same list for the document on show, while nothing is being read
+let seekSent = null;  // sentence to start at inside the next clip, when its timing is not known yet
+let landing = null;   // time the player is about to jump to, until the clip has loaded
+let nowEl = null;     // sentence that is lit up
+let sleepAt = 0;      // when the sleep timer runs out
+let playIndex = 0;    // chunk being read
+let session = 0;      // bumps on stop, so old requests are ignored
+let active = false;   // a read-through is under way
+let paused = false;
+let aborter = new AbortController();
+let waiting = false;  // player is waiting on a chunk that is still generating
+let seekTo = 0;       // where to start inside the next clip that plays
+let voice = localStorage.getItem('voice') || '';
+let docs = [];        // saved documents, newest first: {id, title, text, voice, part, offset, parts, frac, done, updated}
+let docId = null;     // the saved document that is in the box now
+let lastSave = 0;
+let editing = false;  // the raw text is showing because Edit text was pressed
+let pasted = false;
+let idleWords = null; // words that will be spoken, known while the formatted view is showing
+let voicesLoaded = false;
+let prep = null;      // how much of a document's voice is made: {id, ready, total}
+let prepTimer;
+
+const IDLE_HINT = 'Paste text, pick a voice, then press Read.';
+function setStatus(msg, isError = false) {
+  statusEl.textContent = msg || (active ? '' : IDLE_HINT);
+  statusEl.classList.toggle('error', isError);
+}
+
+function setPlayButton() {
+  const label = !active ? 'Read' : paused ? 'Resume' : 'Pause';
+  playBtn.innerHTML = active && !paused ? (waiting ? ICON.spinner : ICON.pause) : ICON.play;
+  playBtn.setAttribute('aria-label', label);
+  playBtn.title = !active ? 'Read (⌘ Return)' : label + ' (Space)';
+  backBtn.disabled = fwdBtn.disabled = !active;
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = !active ? 'none' : paused ? 'paused' : 'playing';
+}
+
+// ---------- speed ----------
+function applySpeed() {
+  const rate = Number(speedEl.value);
+  audio.defaultPlaybackRate = rate;
+  audio.playbackRate = rate;
+  speedOut.textContent = rate.toFixed(2) + '×';
+  localStorage.setItem('speed', rate);
+  updateMeter();
+}
+speedEl.value = localStorage.getItem('speed') || 1;
+speedEl.addEventListener('input', applySpeed);
+speedEl.addEventListener('dblclick', () => { speedEl.value = 1; applySpeed(); });
+
+// ---------- voices ----------
+let SAMPLE = 'Here is how this voice sounds when it reads your text aloud.';   // the app sends its own, which it makes ahead
+const preview = new Audio();
+const previewClips = new Map();   // voice id -> clip URL, so a second listen is instant
+let previewId = null, previewAborter = null;
+
+function voiceRow(id) {
+  return [...voicesEl.querySelectorAll('.voice')].find(li => li.dataset.id === id);
+}
+
+function setPreviewState(id, state) {
+  const row = voiceRow(id);
+  if (!row) return;
+  const btn = row.querySelector('.pv');
+  row.dataset.state = state;
+  btn.innerHTML = state === 'loading' ? ICON.spinner : state === 'playing' ? ICON.smallStop : ICON.smallPlay;
+  btn.setAttribute('aria-label', (state ? 'Stop preview of ' : 'Preview ') + row.dataset.name);
+}
+
+function stopPreview() {
+  if (!previewId) return;
+  setPreviewState(previewId, '');
+  previewId = null;
+  preview.pause();
+  if (previewAborter) previewAborter.abort();
+}
+preview.addEventListener('ended', stopPreview);
+
+async function previewVoice(id) {
+  if (previewId === id) return stopPreview();
+  stopPreview();
+  if (active && !paused) togglePause();
+  previewId = id;
+  setPreviewState(id, 'loading');
+  try {
+    let url = previewClips.get(id);
+    if (!url) {
+      previewAborter = new AbortController();
+      const res = await fetch('/api/speak', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: SAMPLE, voice: id }),
+        signal: previewAborter.signal,
+      });
+      if (!res.ok) throw new Error((await res.json()).error);
+      url = URL.createObjectURL(await res.blob());
+      previewClips.set(id, url);
+    }
+    if (previewId !== id) return;
+    preview.src = url;
+    await preview.play();
+    if (previewId === id) setPreviewState(id, 'playing');
+  } catch (e) {
+    if (previewId !== id) return;
+    stopPreview();
+    if (e.name !== 'AbortError') setStatus('Could not preview that voice: ' + e.message, true);
+  }
+}
+
+// Each document keeps its own voice. Clips already made in another voice stay saved, so switching back is instant.
+const docVoiceEl = $('docvoice'), voiceNames = new Map();
+docVoiceEl.addEventListener('change', () => pickVoice(docVoiceEl.value));
+
+// A voice was chosen by hand: it becomes this document's voice, and the one new documents start with.
+function pickVoice(id) {
+  const d = currentDoc();
+  if (id === voice && (!d || d.voice === id)) return;
+  const reading = active;
+  if (reading) stop();   // the place is kept, and the reading carries on from it in the new voice
+  prep = null;
+  setVoice(id);
+  localStorage.setItem('voice', id);
+  if (d) { d.voice = id; updateDocRow(d); persistDocs(); }
+  if (reading) start();
+}
+
+// Shows a voice as the one in use, without changing what any document is set to.
+function setVoice(id) {
+  voice = id;
+  docVoiceEl.value = id;
+  voicesEl.querySelectorAll('.voice').forEach(li => {
+    const on = li.dataset.id === id;
+    li.classList.toggle('on', on);
+    li.querySelector('.pick').setAttribute('aria-pressed', on);
+  });
+  prepare();
+}
+
+// ---------- making the voice ahead of time ----------
+// The app makes every clip of the document on show in the background and keeps them,
+// so the reading is ready when you come back to it. It carries on with the window closed.
+function prepare(delay = 900) {
+  clearTimeout(prepTimer);
+  prepTimer = setTimeout(async () => {
+    const d = currentDoc(), list = active ? chunks : idleChunks;
+    if (!voicesLoaded || !voice || !d || !list.length) return;
+    const at = active ? playIndex : d.started && !d.done ? Math.min(d.part, list.length - 1) : 0;
+    try {
+      const res = await fetch('/api/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: d.id, voice, parts: list.map(c => c.text), at }),
+      });
+      if (res.ok) showPrep(d.id, await res.json());
+    } catch {}
+  }, delay);
+}
+
+function showPrep(id, data) {
+  const same = prep && prep.id === id && prep.voice === data.voice && prep.total === data.total;
+  // since: when and at what count this was first seen, to work out the time left
+  prep = { id, ready: data.ready, total: data.total, made: data.made || '', voice: data.voice,
+    since: same ? prep.since : { at: Date.now(), ready: data.ready } };
+  if (!active) describeText();
+}
+
+// The line and bar that say how much of the voice is made, and the parts still to come shown dimmer.
+function showPrepState() {
+  const note = $('prepnote'), bar = $('prepbar');
+  if (active && waiting) {   // the listener is waiting on the part being made
+    note.hidden = false; bar.hidden = false; bar.classList.add('starting'); note.classList.remove('done');
+    note.innerHTML = ICON.spinner;
+    note.append(`Making ${voiceNames.get(voice) || 'the voice'} for this part…`);
+    return;
+  }
+  const on = !active && !!prep && prep.id === docId && prep.total > 0 && idleChunks.length > 0;
+  const making = on && prep.ready < prep.total;
+  note.hidden = !on; bar.hidden = !making;
+  reader.classList.toggle('prepknown', on && prep.made.length === idleChunks.length);
+  if (!on) return;
+  if (prep.made.length === idleChunks.length)
+    idleChunks.forEach((c, i) => c.els.forEach(el => el.classList.toggle('pending', prep.made[i] !== '1')));
+  note.classList.toggle('done', !making);
+  if (!making) { note.textContent = 'Voice ready'; return; }
+  const name = voiceNames.get(prep.voice) || 'the voice', gained = prep.ready - prep.since.ready;
+  let left = '';
+  if (gained > 0) {
+    const mins = (Date.now() - prep.since.at) / gained * (prep.total - prep.ready) / 60000;
+    left = mins < 1 ? ', under a minute left' : `, about ${Math.round(mins)} min left`;
+  }
+  note.innerHTML = ICON.spinner;
+  note.append(`Making ${name}: ${prep.ready} of ${prep.total} parts ready${left}`);
+  bar.classList.toggle('starting', !prep.ready);
+  bar.firstElementChild.style.width = prep.ready / prep.total * 100 + '%';
+}
+
+setInterval(async () => {
+  if (active || !docId || !prep || prep.id !== docId || prep.ready >= prep.total) return;
+  const id = docId;
+  try {
+    const res = await fetch('/api/prepare?id=' + encodeURIComponent(id));
+    if (res.ok && id === docId) showPrep(id, await res.json());
+  } catch {}
+}, 4000);
+
+async function loadVoices() {
+  try {
+    const res = await fetch('/api/voices');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    voicesEl.innerHTML = ''; docVoiceEl.innerHTML = ''; voiceNames.clear();
+    if (data.sample) SAMPLE = data.sample;
+    const group = (label, note, list) => {
+      if (!list.length) return;
+      const h = document.createElement('h2');
+      h.textContent = label;
+      if (note) { const s = document.createElement('span'); s.textContent = note; h.append(s); }
+      const ul = document.createElement('ul'), og = document.createElement('optgroup');
+      og.label = label; docVoiceEl.append(og);
+      for (const v of list) {
+        voiceNames.set(v.id, v.name);
+        og.append(new Option(v.name, v.id));
+        const li = document.createElement('li');
+        li.className = 'voice'; li.dataset.id = v.id; li.dataset.name = v.name;
+        const pv = document.createElement('button');
+        pv.className = 'pv'; pv.title = 'Preview';
+        pv.addEventListener('click', () => previewVoice(v.id));
+        const pick = document.createElement('button');
+        pick.className = 'pick'; pick.textContent = v.name; pick.title = v.name;
+        pick.addEventListener('click', () => pickVoice(v.id));
+        pick.addEventListener('dblclick', () => previewVoice(v.id));
+        li.append(pv, pick); ul.append(li);
+      }
+      voicesEl.append(h, ul);
+      list.forEach(v => setPreviewState(v.id, ''));
+    };
+    group('Fast voices', '', data.fast);
+    group('Your voices', 'slower to make', data.saved);
+    const all = [...data.fast, ...data.saved];
+    voicesLoaded = true;
+    const d = currentDoc();
+    setVoice(d && voiceNames.has(d.voice) ? d.voice : voiceNames.has(voice) ? voice : all[0].id);
+    docs.forEach(updateDocRow);
+    describeText();
+    playBtn.disabled = false;
+  } catch (e) {
+    voicesEl.innerHTML = '<p class="empty">No voices yet. They come from VoiceStudio, a free app. <a href="https://github.com/debpalash/VoiceStudio/releases/latest">Get VoiceStudio</a>, open it once, then reopen Read Aloud.</p>';
+    setStatus('Could not load voices: ' + e.message, true);
+    playBtn.disabled = true;
+  }
+}
+
+// ---------- saved documents ----------
+// Text put in the box becomes a saved document straight away. It stays until it is archived or deleted.
+const docsEl = $('doclist'), findEl = $('docfind'), sortEl = $('docsort');
+let saveTimer, showArchived = false;
+sortEl.value = localStorage.getItem('docsort') || 'recent';
+findEl.addEventListener('input', () => renderDocs());
+sortEl.addEventListener('change', () => { localStorage.setItem('docsort', sortEl.value); renderDocs(); });
+
+const SVG = {
+  archive: '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.500" y="2" width="11" height="3" rx=".8"/><path d="M2.500 5v6.200c0 .4.300.8.800.8h7.400c.500 0 .800-.4.800-.8V5M5.500 7.700h3"/></svg>',
+  restore: '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.500h7a3 3 0 0 1 0 6H6M2 5.500l3-3M2 5.500l3 3"/></svg>',
+  trash: '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.700h10M5.300 3.700V2.300h3.400v1.400M3.300 3.700l.5 7.600c0 .4.400.7.800.7h4.800c.400 0 .800-.3.800-.7l.5-7.600"/></svg>',
+};
+
+function showTab(name) {
+  for (const n of ['docs', 'outline', 'voices']) {
+    $(n).hidden = n !== name;
+    $('tab-' + n).setAttribute('aria-selected', n === name);
+  }
+}
+$('tab-docs').addEventListener('click', () => showTab('docs'));
+$('tab-outline').addEventListener('click', () => showTab('outline'));
+$('tab-voices').addEventListener('click', () => showTab('voices'));
+
+const currentDoc = () => docs.find(d => d.id === docId);
+const titleOf = text => {
+  const line = (text.split('\n').find(l => /[^\s#>*_`~=-]/.test(l)) || 'Untitled')
+    .replace(/^[\s#>*+-]+|\[|\]\([^)]*\)|[*_`~]/g, '').trim();
+  return line.length > 70 ? line.slice(0, 68).trimEnd() + '…' : line;
+};
+const placeOf = d => d.done ? 'Finished' : d.started ? `Part ${d.part + 1} of ${d.parts}` : 'Not started';
+const newDoc = text => ({
+  id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  text, title: titleOf(text), voice, part: 0, offset: 0, frac: 0, parts: 0,
+  started: false, done: false, archived: false, updated: Date.now(),
+});
+
+function persistDocs() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    fetch('/api/documents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documents: docs }),
+    }).then(res => { if (!res.ok) throw 0; })
+      .catch(() => setStatus('Could not save your documents. Check that Read Aloud is still running.', true));
+  }, 250);
+}
+
+function renderDocs() {
+  docsEl.innerHTML = '';
+  $('doctools').hidden = !docs.length;
+  const q = findEl.value.trim().toLowerCase();
+  const shown = docs.filter(d => !q || d.title.toLowerCase().includes(q) || d.text.toLowerCase().includes(q));
+  if (sortEl.value === 'title') shown.sort((a, b) => a.title.localeCompare(b.title));
+  else if (sortEl.value === 'progress') {
+    const rank = d => d.done ? 2 : d.started ? 0 : 1;   // part-read first, then not started, then finished
+    shown.sort((a, b) => rank(a) - rank(b) || (b.frac || 0) - (a.frac || 0));
+  }
+  const live = shown.filter(d => !d.archived), old = shown.filter(d => d.archived);
+  const action = (cls, icon, title, d, fn) => {
+    const b = document.createElement('button');
+    b.className = 'act ' + cls; b.title = title; b.innerHTML = icon;
+    b.setAttribute('aria-label', `${title}: ${d.title}`);
+    b.addEventListener('click', () => fn(d.id));
+    return b;
+  };
+  const list = items => {
+    const ul = document.createElement('ul');
+    for (const d of items) {
+      const li = document.createElement('li');
+      li.className = 'doc'; li.dataset.id = d.id;
+      const open = document.createElement('button');
+      open.className = 'open';
+      open.innerHTML = '<span class="name"></span><span class="meta"></span><span class="bar"><i></i></span>';
+      open.addEventListener('click', () => openDoc(d.id));
+      li.append(open,
+        d.archived ? action('', SVG.restore, 'Move back to documents', d, id => archiveDoc(id, false))
+                   : action('', SVG.archive, 'Archive', d, id => archiveDoc(id, true)),
+        action('', SVG.trash, 'Delete', d, deleteDoc));
+      ul.append(li);
+    }
+    return ul;
+  };
+  if (live.length) docsEl.append(list(live));
+  else docsEl.insertAdjacentHTML('beforeend', `<p class="empty">${q ? 'No documents match that search.' : 'Paste text into the box and it is saved here, with your place kept.'}</p>`);
+  if (old.length) {
+    const toggle = document.createElement('button');
+    toggle.className = 'archived-toggle';
+    const open = showArchived || !!q;   // a search looks in the archive too
+    toggle.textContent = `${open ? 'Hide' : 'Show'} archived (${old.length})`;
+    toggle.setAttribute('aria-expanded', open);
+    toggle.addEventListener('click', () => { showArchived = !showArchived; renderDocs(); });
+    docsEl.append(toggle);
+    if (open) docsEl.append(list(old));
+  }
+  docs.forEach(updateDocRow);
+}
+
+function updateDocRow(d) {
+  const li = [...docsEl.querySelectorAll('.doc')].find(el => el.dataset.id === d.id);
+  if (!li) return;
+  li.classList.toggle('on', d.id === docId);
+  li.classList.toggle('finished', !!d.done);
+  li.querySelector('.name').textContent = d.title;
+  li.querySelector('.open').title = d.title;
+  li.querySelector('.meta').textContent = placeOf(d) + (voiceNames.has(d.voice) ? ' · ' + voiceNames.get(d.voice) : '');
+  li.querySelector('.bar i').style.width = Math.round((d.done ? 1 : d.frac || 0) * 100) + '%';
+}
+
+// Puts a saved document in the box, ready to carry on from where it stopped.
+function openDoc(id) {
+  const d = docs.find(x => x.id === id);
+  if (!d) return;
+  if (active) stop();
+  docId = id;
+  textEl.value = d.text;
+  if (voiceNames.has(d.voice)) setVoice(d.voice);
+  editing = false;
+  showText();
+  reader.scrollTop = 0;
+  docs.forEach(updateDocRow);
+  const begun = d.started && !d.done && (d.part > 0 || d.offset > 1);
+  setStatus(begun ? `Press Read to pick up at part ${d.part + 1} of ${d.parts}.` : 'Press Read to start from the top.');
+}
+
+// Empties the box. The document that was in it stays in the list.
+function closeDoc() {
+  if (active) stop();
+  docId = null;
+  textEl.value = '';
+  editing = false;
+  showText();
+  docs.forEach(updateDocRow);
+}
+
+function offerUndo(message, undo) {
+  statusEl.classList.remove('error');
+  statusEl.textContent = message + ' ';
+  const b = document.createElement('button');
+  b.className = 'link-btn'; b.textContent = 'Undo';
+  b.addEventListener('click', () => { undo(); persistDocs(); renderDocs(); setStatus(''); });
+  statusEl.append(b);
+}
+
+function archiveDoc(id, archived) {
+  const d = docs.find(x => x.id === id);
+  if (!d) return;
+  if (archived && id === docId) closeDoc();
+  d.archived = archived;
+  persistDocs(); renderDocs();
+  if (archived) offerUndo(`Archived “${d.title}”.`, () => { d.archived = false; });
+  else setStatus(`Moved “${d.title}” back to documents.`);
+}
+
+function deleteDoc(id) {
+  const at = docs.findIndex(x => x.id === id), d = docs[at];
+  if (!d) return;
+  if (id === docId) closeDoc();
+  docs.splice(at, 1);
+  persistDocs(); renderDocs();
+  offerUndo(`Deleted “${d.title}”.`, () => { docs.splice(Math.min(at, docs.length), 0, d); });
+}
+
+// Keeps the saved document in step with the box as text is pasted or edited.
+function syncDoc() {
+  const text = textEl.value;
+  let d = currentDoc();
+  if (!text.trim()) { docId = null; docs.forEach(updateDocRow); return; }
+  if (!d) {
+    d = docs.find(x => x.text === text);
+    if (d) { docId = d.id; docs.forEach(updateDocRow); return; }
+    d = newDoc(text);
+    docs.unshift(d); docId = d.id;
+    renderDocs(); persistDocs();
+    setStatus(`Saved as “${d.title}”.`);
+    return;
+  }
+  if (d.text === text) return;
+  Object.assign(d, { text, title: titleOf(text), part: 0, offset: 0, frac: 0, started: false, done: false, updated: Date.now() });
+  updateDocRow(d); persistDocs();
+}
+// Pasting over everything in the box starts a new document, so the old one is not overwritten.
+textEl.addEventListener('paste', () => {
+  if (textEl.selectionStart === 0 && textEl.selectionEnd === textEl.value.length) docId = null;
+  pasted = true;
+});
+// Pasting while the formatted view is showing starts a new document.
+document.addEventListener('paste', e => {
+  if (active || (e.target.closest && e.target.closest('input, textarea'))) return;
+  const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+  if (!text.trim()) return;
+  e.preventDefault();
+  openText(text);
+});
+
+const isUrl = t => /^\s*https?:\/\/\S+\s*$/i.test(t);
+
+// Gets the article at a web address as markdown. Returns '' if it could not.
+async function fetchPage(url) {
+  setStatus('Getting that page…');
+  try {
+    const res = await fetch('/api/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data.text;
+  } catch (e) {
+    setStatus(e.message || 'Could not get that page.', true);
+    return '';
+  }
+}
+
+// Opens text as a new document. A lone web address is swapped for the article behind it.
+async function openText(text, read = false) {
+  text = String(text || '');
+  if (!text.trim()) { setStatus('There was no text in that.', true); return; }
+  if (isUrl(text)) { text = await fetchPage(text.trim()); if (!text) return; }
+  if (active) stop();
+  docId = null; editing = false;
+  textEl.value = text;
+  syncDoc();
+  showText();
+  reader.scrollTop = 0;
+  if (read) start();
+}
+const readNow = text => openText(text, true);   // the Mac app calls this for the hotkey and the Services menu
+
+async function openFile(file) {
+  try {
+    let text;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      setStatus(`Reading “${file.name}”…`);
+      const res = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      text = data.text;
+    } else text = await file.text();
+    if (/\u0000/.test(text.slice(0, 2000))) throw new Error('That file is not text. Drop a text, markdown or PDF file.');
+    await openText(text);
+  } catch (e) {
+    setStatus(e.message || 'Could not open that file.', true);
+  }
+}
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+window.addEventListener('drop', e => {
+  document.body.classList.remove('dropping');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]);
+});
+
+// Called as a reading starts: finds or makes the saved document for this text.
+function documentFor(text) {
+  const d = docs.find(x => x.id === docId && x.text === text) || docs.find(x => x.text === text) || newDoc(text);
+  const resume = d.started && !d.done && d.part < chunks.length;
+  if (!resume) Object.assign(d, { part: 0, offset: 0, frac: 0 });
+  Object.assign(d, { voice, parts: chunks.length, started: true, done: false, archived: false, updated: Date.now() });
+  docs = [d, ...docs.filter(x => x !== d)];
+  docId = d.id;
+  renderDocs(); persistDocs();
+  return d;
+}
+
+// Saves how far the reading has got.
+function rememberPlace() {
+  const d = currentDoc();
+  if (!active || !d) return;
+  lastSave = Date.now();
+  const cur = chunks[playIndex];
+  const into = waiting || !cur.secs ? seekTo : position();
+  const words = chunks.reduce((n, c) => n + c.words, 0);
+  Object.assign(d, { part: playIndex, offset: into, parts: chunks.length, frac: words ? wordsRead() / words : 0, done: false, updated: Date.now() });
+  updateDocRow(d);
+  updateOutline();
+  persistDocs();
+}
+
+async function loadDocs() {
+  try {
+    const res = await fetch('/api/documents');
+    const saved = (await res.json()).documents || [];
+    docs = [...docs, ...saved.filter(d => !docs.some(x => x.id === d.id))];   // keeps anything pasted while this loaded
+  } catch {}
+  renderDocs();
+  const latest = docs.find(d => !d.archived);
+  if (latest && !textEl.value) { showTab('docs'); openDoc(latest.id); }
+}
+
+// ---------- markdown ----------
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// One piece of inline markdown -> { html to show, plain text to speak }.
+function inline(raw) {
+  let s = raw
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')                 // images: keep alt text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '\u0001$1\u0002')      // links: keep the label
+    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '\u0001$1\u0002')
+    .replace(/<\/?[a-z][^>]*>/gi, '')                         // stray HTML tags
+    .replace(/\[\^[^\]]+\]/g, '');                            // footnote marks
+  let html = esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(\*\*|__)(?=\S)(.+?)\1/g, '<strong>$2</strong>')
+    .replace(/~~(?=\S)(.+?)~~/g, '<s>$1</s>')
+    .replace(/\*(?=\S)([^*]+?)\*/g, '<em>$1</em>')
+    .replace(/(^|[^\w])_(?=\S)([^_]+?)_(?![\w])/g, '$1<em>$2</em>')
+    .replace(/\*\*|__|~~/g, '')                               // markers split across sentences
+    .replace(/\u0001/g, '<span class="link">').replace(/\u0002/g, '</span>');
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  const plain = tmp.textContent
+    .replace(/https?:\/\/(?:www\.)?([^\/\s)]+)\S*/g, '$1')    // bare links: say the site only
+    .replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, '$1')
+    .replace(/[*_`#~|]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return { html: html.replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, '$1'), plain };
+}
+
+// Text -> blocks: {type: 'h'|'p'|'li'|'quote'|'code'|'hr'|'table', text, level, mark, rows, head}
+function parseMarkdown(text) {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '').split('\n');
+  const blocks = [];
+  let para = null, table = null;
+  const flush = () => { para = null; table = null; };
+  const add = (type, text, extra = {}) => { flush(); blocks.push({ type, text, ...extra }); };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], t = line.trim();
+    let m;
+    if (/^(```|~~~)/.test(t)) {
+      const fence = t.slice(0, 3), code = [];
+      while (++i < lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i]);
+      add('code', code.join('\n'));
+    } else if (!t) flush();
+    else if ((m = t.match(/^(#{1,6})\s+(.*?)\s*#*$/))) add('h', m[2], { level: m[1].length });
+    else if (/^([-*_])(\s*\1){2,}$/.test(t)) add('hr', '');
+    else if (/^(=+|-+)$/.test(t) && para) { para.type = 'h'; para.level = t[0] === '=' ? 1 : 2; flush(); }
+    else if ((m = line.match(/^(\s*)([-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/)))
+      add('li', m[3], { mark: /\d/.test(m[2]) ? m[2].replace(')', '.') : '•', indent: Math.floor(m[1].replace(/\t/g, '  ').length / 2) }), para = blocks.at(-1);
+    else if ((m = t.match(/^>\s?(.*)$/))) {
+      if (para && para.type === 'quote') para.text += ' ' + m[1]; else { add('quote', m[1]); para = blocks.at(-1); }
+    }
+    else if (/^\|.*\|$/.test(t)) {
+      if (!table) { add('table', '', { rows: [], head: false }); table = blocks.at(-1); }
+      if (/^[|\s:-]+$/.test(t) && t.includes('-')) { if (table.rows.length === 1) table.head = true; }   // separator row
+      else table.rows.push(t.slice(1, -1).split(/(?<!\\)\|/).map(c => c.trim()));
+    }
+    else if (para) para.text += ' ' + t;
+    else { add('p', t); para = blocks.at(-1); }
+  }
+  return blocks.filter(b => b.type === 'hr' || (b.type === 'table' ? b.rows.length : b.text.trim()));
+}
+
+// Sentences, without breaking after "Dr." or an initial like "J."
+function sentencesOf(text) {
+  const parts = text.match(/\S.*?(?:[.!?:;]+["')\]”’*_~]*(?=\s|$)|$)\s*/gs) || [text];
+  const out = [];
+  for (const p of parts) {
+    if (out.length && /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|vs|etc|e\.g|i\.e|No|Inc|Ltd|Co|Jr|Sr|approx|[A-Z])\.\s*$/.test(out.at(-1))) out[out.length - 1] += p;
+    else out.push(p);
+  }
+  return out;
+}
+
+// ---------- how things are said ----------
+const cueEl = $('cue'), saysEl = $('says');
+cueEl.checked = localStorage.getItem('cue') === '1';
+saysEl.value = localStorage.getItem('says') || '';
+cueEl.addEventListener('change', () => { localStorage.setItem('cue', cueEl.checked ? '1' : '0'); showText(); });
+saysEl.addEventListener('change', () => { localStorage.setItem('says', saysEl.value); showText(); });
+
+// "SDK = S D K" lines -> a function that rewrites the words before they are spoken.
+function pronouncer() {
+  const rules = [];
+  for (const line of saysEl.value.split('\n')) {
+    const at = line.indexOf('=');
+    const from = line.slice(0, at).trim(), to = line.slice(at + 1).trim();
+    if (at < 1 || !from || !to) continue;
+    rules.push([new RegExp('(?<![\\p{L}\\p{N}])' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'gu'), to]);
+  }
+  return s => rules.reduce((out, [re, to]) => out.replace(re, () => to), s);
+}
+
+// A line that is only links, such as a table of contents, is shown but not read.
+function onlyLinks(text) {
+  const links = text.match(/\[[^\]]+\]\([^)]*\)/g) || [];
+  if (!links.length || /[\p{L}\p{N}]/u.test(text.replace(/!?\[[^\]]*\]\([^)]*\)/g, ''))) return false;
+  return links.length > 1 || /\]\(#/.test(links[0]);
+}
+
+// Builds the reading view and returns chunks: [{text, url, els, lens, title, level}]
+function buildReader(text) {
+  reader.innerHTML = '';
+  nowEl = null;
+  const say = pronouncer(), cue = cueEl.checked;
+  const units = [];   // sentence-sized pieces, in reading order
+  const skipped = (el, words) => {
+    if (!cue) return;
+    el.classList.add('s', 'pending');
+    units.push({ el, speech: words, blockEnd: true });
+  };
+  for (const b of parseMarkdown(text)) {
+    let el;
+    if (b.type === 'hr') { reader.append(document.createElement('hr')); continue; }
+    if (b.type === 'code') { el = document.createElement('pre'); el.textContent = b.text; reader.append(el); skipped(el, 'Code omitted.'); continue; }
+    if (b.type === 'p' && onlyLinks(b.text)) {
+      el = document.createElement('p');
+      el.className = 'unspoken'; el.innerHTML = inline(b.text).html;
+      reader.append(el);
+      continue;
+    }
+    if (b.type === 'table') {   // shown, never read aloud
+      const wrap = document.createElement('div'), tbl = document.createElement('table');
+      wrap.className = 'tablewrap';
+      b.rows.forEach((cells, r) => {
+        const tr = tbl.insertRow();
+        for (const c of cells) {
+          const cell = document.createElement(b.head && r === 0 ? 'th' : 'td');
+          cell.innerHTML = inline(c).html;
+          tr.append(cell);
+        }
+      });
+      wrap.append(tbl); reader.append(wrap);
+      skipped(wrap, 'Table omitted.');
+      continue;
+    }
+    if (b.type === 'h') el = document.createElement(b.level <= 2 ? 'h2' : 'h3');
+    else if (b.type === 'quote') el = document.createElement('blockquote');
+    else if (b.type === 'li') {
+      const row = document.createElement('div');
+      row.className = 'li';
+      row.style.marginLeft = (b.indent * 1.4) + 'em';
+      const mark = document.createElement('span');
+      mark.className = 'mark'; mark.textContent = b.mark;
+      el = document.createElement('div');
+      row.append(mark, el); reader.append(row);
+    } else el = document.createElement('p');
+    if (b.type !== 'li') reader.append(el);
+
+    const parts = sentencesOf(b.text);
+    let open = '';   // bold or strike-through left open by the sentence before
+    parts.forEach((part, i) => {
+      let raw = open + part.trim();
+      open = '';
+      for (const mk of ['**', '__', '~~']) {
+        if ((raw.split(mk).length - 1) % 2) { raw += mk; open = mk + open; }
+      }
+      const { html, plain } = inline(raw);
+      if (!plain) return;
+      const span = document.createElement('span');
+      span.className = 's pending';
+      span.innerHTML = html + ' ';
+      el.append(span);
+      // Headings and list items get a full stop, so the voice pauses after them.
+      const last = i === parts.length - 1;
+      const speech = say(plain);
+      units.push({ el: span, speech: last && !/[.!?:;,]["')\]”’]*$/.test(speech) ? speech + '.' : speech, blockEnd: last,
+        heading: b.type === 'h', title: plain, level: b.level });
+    });
+  }
+  // Group pieces into clips: a short first one so speech starts soon, then longer ones.
+  const out = [];
+  let cur = null;
+  for (const u of units) {
+    const limit = out.length === 0 ? 120 : 420;
+    if (cur && (cur.text.length + u.speech.length > limit || u.heading)) { out.push(cur); cur = null; }
+    if (!cur) cur = { text: '', url: null, els: [], lens: [], secs: null, title: u.heading ? u.title : null, level: u.heading ? u.level : 0 };
+    cur.text += (cur.text ? ' ' : '') + u.speech;
+    cur.els.push(u.el);
+    cur.lens.push(u.speech.length);
+  }
+  if (cur) out.push(cur);
+  out.forEach(c => { c.words = c.text.split(/\s+/).filter(Boolean).length; });
+  out.forEach((c, i) => c.els.forEach((el, k) => el.addEventListener('click', () => {
+    if (!String(getSelection()).trim()) jumpTo(i, 0, k);   // not while text is being selected
+  })));
+  return out;
+}
+
+// ---------- generating ----------
+let decoder;
+// Length and waveform of a clip.
+async function analyse(blob) {
+  try {
+    decoder ||= new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await decoder.decodeAudioData(await blob.arrayBuffer());
+    const data = buf.getChannelData(0), n = 240, step = Math.max(1, Math.floor(data.length / n));
+    const peaks = [];
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      for (let j = i * step, end = Math.min(data.length, j + step); j < end; j += 4) m = Math.max(m, Math.abs(data[j]));
+      peaks.push(m); top = Math.max(top, m);
+    }
+    // Pauses in the speech, which is where sentences change.
+    const win = Math.max(1, Math.round(buf.sampleRate / 100)), quiet = top * 0.035, gaps = [];
+    let run = 0;
+    for (let w = 0, n = Math.floor(data.length / win); w <= n; w++) {
+      let m = 0;
+      if (w < n) for (let j = w * win, end = j + win; j < end; j += 4) m = Math.max(m, Math.abs(data[j]));
+      else m = 1;
+      if (m < quiet) run++;
+      else {
+        if (run >= 14 && run < w) gaps.push({ from: (w - run) / 100, to: w / 100 });   // 140 ms or more, and not the lead-in
+        run = 0;
+      }
+    }
+    return { secs: buf.duration, peaks: peaks.map(p => p / (top || 1)), gaps };
+  } catch {
+    return { secs: await wavSeconds(blob), peaks: null, gaps: [] };
+  }
+}
+
+// When each sentence of a clip starts: a share of the clip by length, moved to the nearest pause.
+function sentenceStarts(lens, secs, gaps) {
+  const total = lens.reduce((n, l) => n + l + 1, 0) || 1, starts = [0];
+  let chars = 0, anchorT = 0, anchorC = 0, from = 0;
+  for (let k = 0; k < lens.length - 1; k++) {
+    chars += lens[k] + 1;
+    const est = anchorT + (chars - anchorC) / (total - anchorC) * (secs - anchorT);
+    const reach = Math.max(1.2, secs * 0.12);
+    let best = -1, bestScore = -Infinity;
+    for (let g = from; g < gaps.length && gaps[g].from <= est + reach; g++) {
+      const mid = (gaps[g].from + gaps[g].to) / 2, far = Math.abs(mid - est);
+      const score = (gaps[g].to - gaps[g].from) - far * 0.25;   // long pauses near the guess win
+      if (far <= reach && score > bestScore) { best = g; bestScore = score; }
+    }
+    let t = est;
+    if (best >= 0) { t = Math.max(0, gaps[best].to - 0.06); from = best + 1; anchorT = t; anchorC = chars; }
+    starts.push(Math.min(secs, Math.max(starts.at(-1), t)));
+  }
+  return starts;
+}
+const sentAt = (c, t) => { let k = 0; while (k + 1 < c.starts.length && c.starts[k + 1] <= t + 0.03) k++; return k; };
+const position = () => landing ?? (audio.currentTime || 0);
+
+// Length of a clip, read from the WAV header.
+async function wavSeconds(blob) {
+  const v = new DataView(await blob.slice(0, 44).arrayBuffer());
+  const byteRate = v.getUint32(28, true);
+  return byteRate ? Math.max(0, blob.size - 44) / byteRate : 0;
+}
+
+// Makes clips one at a time, starting from wherever the reader is.
+async function generateAll(mySession) {
+  while (mySession === session) {
+    let i = chunks.findIndex((c, n) => n >= playIndex && !c.url);
+    if (i < 0) i = chunks.findIndex(c => !c.url);
+    if (i < 0) return;
+    try {
+      const res = await fetch('/api/speak', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: chunks[i].text, voice }),
+        signal: aborter.signal,
+      });
+      if (mySession !== session) return;
+      if (!res.ok) throw new Error((await res.json()).error);
+      const blob = await res.blob();
+      const info = await analyse(blob);
+      if (mySession !== session) return;
+      Object.assign(chunks[i], info);
+      chunks[i].starts = sentenceStarts(chunks[i].lens, info.secs, info.gaps);
+      chunks[i].url = URL.createObjectURL(blob);
+      chunks[i].els.forEach(el => el.classList.remove('pending'));
+      if (waiting && i === playIndex) playCurrent();
+      else showProgress();
+    } catch (e) {
+      if (mySession !== session) return;
+      stop();
+      setStatus(e.message, true);
+      return;
+    }
+  }
+}
+
+// ---------- timeline ----------
+function buildTimeline() {
+  timeline.innerHTML = '';
+  for (const c of chunks) {
+    c.clip = document.createElement('div');
+    c.clip.className = 'clip pending';
+    c.canvas = document.createElement('canvas');
+    c.clip.append(c.canvas);
+    timeline.append(c.clip);
+  }
+  const head = document.createElement('div');
+  head.id = 'head';
+  timeline.append(head);
+}
+
+function drawClip(c, i) {
+  const w = c.clip.clientWidth, h = c.clip.clientHeight;
+  const key = `${w}x${h}:${i < playIndex}:${!!c.peaks}`;
+  if (!c.peaks || !w || c.drawn === key) return;
+  c.drawn = key;
+  const dpr = window.devicePixelRatio || 1, g = c.canvas.getContext('2d');
+  c.canvas.width = w * dpr; c.canvas.height = h * dpr;
+  g.scale(dpr, dpr);
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(i < playIndex ? '--wave-dim' : '--wave');
+  const bars = Math.max(1, Math.floor((w - 2) / 3));
+  for (let b = 0; b < bars; b++) {
+    const from = Math.floor(b / bars * c.peaks.length), to = Math.max(from + 1, Math.floor((b + 1) / bars * c.peaks.length));
+    let p = 0;
+    for (let k = from; k < to; k++) p = Math.max(p, c.peaks[k]);
+    const bh = Math.max(2, p * (h - 10));
+    g.fillRect(2 + b * 3, (h - bh) / 2, 2, bh);
+  }
+}
+
+timeline.addEventListener('click', e => {
+  const el = e.target.closest('.clip');
+  const i = chunks.findIndex(c => c.clip === el);
+  if (i < 0) return;
+  const box = el.getBoundingClientRect();
+  jumpTo(i, chunks[i].secs ? (e.clientX - box.left) / box.width * chunks[i].secs : 0);
+});
+new ResizeObserver(() => { if (active) { showProgress(); } }).observe(timeline);
+
+// ---------- progress, time left, words a minute ----------
+// Seconds per word at 1x: measured from the clips made so far, else a typical pace.
+function secsPerWord() {
+  const done = chunks.filter(c => c.secs);
+  const words = done.reduce((n, c) => n + c.words, 0);
+  return words ? done.reduce((n, c) => n + c.secs, 0) / words : 0.4;
+}
+
+const clock = s => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
+const wordCount = t => (t.match(/\S+/g) || []).length;
+
+function updateMeter() {
+  const spw = secsPerWord(), rate = Number(speedEl.value);
+  $('wpm').textContent = Math.round(60 / spw * rate);
+  if (!active) {
+    $('elapsed').textContent = '0:00';
+    $('total').textContent = clock((idleWords ?? wordCount(textEl.value)) * spw / rate);
+    return;
+  }
+  const len = c => c.secs || c.words * spw;          // clip length at 1x, real or estimated
+  const cur = chunks[playIndex];
+  const into = waiting ? 0 : Math.min(position(), len(cur));
+  let done = into, total = 0;
+  chunks.forEach((c, i) => { total += len(c); if (i < playIndex) done += len(c); });
+  $('elapsed').textContent = clock(done / rate);
+  $('total').textContent = clock(total / rate);
+  const x = cur.clip.offsetLeft + into / (len(cur) || 1) * cur.clip.offsetWidth;
+  $('head').style.transform = `translateX(${x}px)`;
+}
+
+// ---------- VU meter ----------
+// The scale is drawn once. The needle follows how loud the clip is at the spot being read.
+const needle = $('needle');
+let vuLevel = 0;
+(function drawVu() {
+  const at = (deg, r) => { const a = deg * Math.PI / 180; return [60 + r * Math.sin(a), 87 - r * Math.cos(a)]; };
+  const arc = (from, to, r) => `M${at(from, r).join(' ')} A${r} ${r} 0 0 1 ${at(to, r).join(' ')}`;
+  let svg = `<path d="${arc(-42, 16, 62)}" fill="none" stroke="#2a2114" stroke-width="1.4"/><path d="${arc(16, 42, 61)}" fill="none" stroke="#b3261e" stroke-width="3.4"/>`;
+  [[-42, '20'], [-27, '10'], [-14, '7'], [-3, '5'], [7, '3'], [16, '0'], [29, ''], [42, '3']].forEach(([deg, label]) => {
+    const [x1, y1] = at(deg, 62), [x2, y2] = at(deg, 68), [tx, ty] = at(deg, 74), red = deg > 16;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${red ? '#b3261e' : '#2a2114'}" stroke-width="1.2"/>`;
+    if (label) svg += `<text x="${tx}" y="${ty + 2}" text-anchor="middle" font-size="6.500" font-weight="700" font-family="DIN Alternate, sans-serif" fill="${red ? '#b3261e' : '#2a2114'}">${label}</text>`;
+  });
+  $('vuscale').innerHTML = svg;
+})();
+function setNeedle(level) {
+  vuLevel += (level - vuLevel) * (level > vuLevel ? 0.3 : 0.1);   // quick up, slow down, like the real thing
+  needle.style.transform = `rotate(${-42 + 84 * Math.min(1, vuLevel)}deg)`;
+}
+function restNeedle() { vuLevel = 0; needle.style.transform = ''; }
+
+function tick() {
+  if (!active) return;
+  updateMeter();
+  const cur = chunks[playIndex];
+  const loud = cur && cur.peaks && cur.secs && !paused && !waiting && !audio.paused
+    ? cur.peaks[Math.min(cur.peaks.length - 1, Math.floor(position() / cur.secs * cur.peaks.length))] : 0;
+  setNeedle(Math.pow(loud, 1.4) * 0.82);
+  markNow();
+  requestAnimationFrame(tick);
+}
+// Runs even when the window is hidden, which the drawing above does not.
+setInterval(() => {
+  if (!active) return;
+  if (sleepAt && Date.now() >= sleepAt) { if (!paused) togglePause(); sleepDone(); }
+  if (!paused && Date.now() - lastSave > 4000) rememberPlace();
+}, 1000);
+
+// ---------- sleep timer ----------
+sleepEl.addEventListener('change', () => {
+  const mins = Number(sleepEl.value);
+  sleepAt = mins ? Date.now() + mins * 60000 : 0;
+  if (mins) setStatus(`The reading will pause in ${mins} minutes.`);
+  else if (sleepEl.value === 'section') setStatus('The reading will pause at the end of this section.');
+});
+function sleepDone() {
+  sleepEl.value = 'off'; sleepAt = 0;
+  setStatus('The sleep timer paused the reading. Press Space to carry on.');
+}
+
+// ---------- outline ----------
+let outlineRows = [];   // [{el, start, end, before, words}]
+const sumWords = list => list.reduce((n, c) => n + c.words, 0);
+
+// Words read so far in the document on show.
+function wordsRead() {
+  if (active) {
+    const cur = chunks[playIndex];
+    return sumWords(chunks.slice(0, playIndex)) + (cur.secs && !waiting ? Math.min(1, position() / cur.secs) * cur.words : 0);
+  }
+  const d = currentDoc();
+  if (!d || !d.started) return 0;
+  return d.done ? sumWords(idleChunks) : sumWords(idleChunks.slice(0, d.part));
+}
+
+function renderOutline() {
+  const list = active ? chunks : idleChunks;
+  outlineEl.innerHTML = ''; outlineRows = [];
+  const heads = [];
+  list.forEach((c, i) => { if (c.title != null) heads.push(i); });
+  if (!heads.length) {
+    outlineEl.innerHTML = `<p class="empty">${list.length ? 'This document has no headings.' : 'Open a document to see its sections here.'}</p>`;
+    return;
+  }
+  if (heads[0] > 0) heads.unshift(0);
+  const top = Math.min(...heads.map(i => list[i].level || 9));
+  const ul = document.createElement('ul');
+  let before = 0;
+  heads.forEach((start, n) => {
+    const end = heads[n + 1] ?? list.length, words = sumWords(list.slice(start, end));
+    const c = list[start], li = document.createElement('li'), b = document.createElement('button');
+    b.className = 'sec';
+    b.style.paddingLeft = (12 + Math.max(0, (c.level || top) - top) * 12) + 'px';
+    b.innerHTML = '<span class="name"></span><span class="bar"><i></i></span>';
+    b.querySelector('.name').textContent = b.title = c.title ?? 'Beginning';
+    b.addEventListener('click', () => goToSection(start));
+    li.append(b); ul.append(li);
+    outlineRows.push({ el: b, start, end, before, words });
+    before += words;
+  });
+  outlineEl.append(ul);
+  updateOutline();
+}
+
+function updateOutline() {
+  if (!outlineRows.length) return;
+  const d = currentDoc(), read = wordsRead();
+  const at = active ? playIndex : d && d.started && !d.done ? d.part : -1;
+  for (const r of outlineRows) {
+    r.el.querySelector('i').style.width = Math.round(Math.max(0, Math.min(1, (read - r.before) / (r.words || 1))) * 100) + '%';
+    r.el.classList.toggle('on', at >= r.start && at < r.end);
+  }
+}
+
+// Jumps to a section. While nothing is being read, this sets where Read will start.
+function goToSection(i) {
+  if (active) { jumpTo(i); return; }
+  const d = currentDoc(), c = idleChunks[i];
+  if (!d || !c) return;
+  const total = sumWords(idleChunks);
+  Object.assign(d, { part: i, offset: 0, parts: idleChunks.length, started: true, done: false,
+    frac: total ? sumWords(idleChunks.slice(0, i)) / total : 0, updated: Date.now() });
+  updateDocRow(d); updateOutline(); persistDocs();
+  c.els[0].scrollIntoView({ block: 'start' });
+  setStatus(`Press Read to start from “${c.title ?? 'the beginning'}”.`);
+}
+
+function showProgress() {
+  if (!active) return;
+  const spw = secsPerWord();
+  chunks.forEach((c, i) => {
+    c.clip.style.flexGrow = c.secs || c.words * spw;
+    c.clip.classList.toggle('pending', !c.url);
+    c.clip.classList.toggle('now', i === playIndex);
+    c.clip.classList.toggle('making', waiting && i === playIndex);
+  });
+  setPlayButton();
+  showPrepState();
+  chunks.forEach(drawClip);
+  updateMeter();
+  updateOutline();
+  const ready = chunks.filter(c => c.url).length;
+  const where = `Part ${playIndex + 1} of ${chunks.length}`;
+  countEl.textContent = where;
+  if (waiting) setStatus('Making the voice for this part…');
+  else if (ready < chunks.length) setStatus(`Reading. ${ready} of ${chunks.length} parts made so far.`);
+  else setStatus(paused ? 'Paused.' : 'Reading.');
+}
+
+// ---------- playing ----------
+// Lights up the sentence being spoken and keeps it in view.
+function markNow() {
+  const c = chunks[playIndex];
+  if (!c) return;
+  const k = waiting || !c.starts ? seekSent ?? 0 : sentAt(c, position());
+  const el = c.els[Math.min(k, c.els.length - 1)];
+  if (el === nowEl) return;
+  if (nowEl) nowEl.classList.remove('now');
+  el.classList.add('now');
+  nowEl = el;
+  const r = el.getBoundingClientRect(), box = reader.getBoundingClientRect();
+  if (r.top < box.top + 16 || r.bottom > box.top + box.height * 0.72)
+    reader.scrollTo({ top: reader.scrollTop + r.top - box.top - box.height * 0.28, behavior: 'smooth' });
+}
+
+function playCurrent() {
+  const chunk = chunks[playIndex];
+  landing = null;
+  if (!chunk.url) { waiting = true; audio.pause(); markNow(); showProgress(); return; }
+  waiting = false;
+  if (seekSent != null) { seekTo = chunk.starts[seekSent] || 0; seekSent = null; }
+  audio.src = chunk.url;
+  audio.playbackRate = Number(speedEl.value);
+  if (seekTo) {
+    const at = seekTo;
+    landing = at;
+    audio.addEventListener('loadedmetadata', () => { if (landing === at) { audio.currentTime = at; landing = null; } }, { once: true });
+    seekTo = 0;
+  }
+  if (!paused) audio.play().catch(() => {});
+  markNow();
+  showProgress();
+}
+
+audio.addEventListener('ended', () => {
+  if (!active) return;
+  if (playIndex + 1 >= chunks.length) {
+    const d = currentDoc();
+    stop();
+    if (d) { Object.assign(d, { part: 0, offset: 0, frac: 1, done: true }); updateDocRow(d); persistDocs(); }
+    setStatus('Finished.');
+    return;
+  }
+  playIndex++;
+  const sleep = sleepEl.value === 'section' && chunks[playIndex].title != null;
+  if (sleep) paused = true;
+  playCurrent();
+  if (sleep) { setPlayButton(); sleepDone(); }
+  rememberPlace();
+});
+
+// Goes to a clip: at a time inside it, or at one of its sentences.
+function jumpTo(i, offset = 0, sent = null) {
+  if (!active) return;
+  const cur = chunks[i];
+  if (sent != null && cur.starts) { offset = cur.starts[sent] || 0; sent = null; }
+  if (i === playIndex && sent == null && !waiting && cur.url && audio.readyState > 0 && landing == null) {
+    audio.currentTime = offset;   // same clip: no need to load it again
+    markNow(); showProgress();
+  } else {
+    playIndex = i; seekTo = offset; seekSent = sent;
+    audio.pause();
+    playCurrent();
+  }
+  const d = currentDoc();
+  lastSave = Date.now() - 3000;   // save again shortly, once the new spot is playing
+  if (d) { d.part = i; d.offset = offset; updateDocRow(d); persistDocs(); }
+  prepare(1500);   // make the clips from here on next
+}
+
+function skipSentence(dir) {
+  if (!active) return;
+  const c = chunks[playIndex], timed = c.starts && !waiting;
+  let k = timed ? sentAt(c, position()) : seekSent ?? 0;
+  if (dir < 0 && timed && position() - c.starts[k] > 1.5) return jumpTo(playIndex, 0, k);   // back to the start of this one
+  k += dir;
+  if (k < 0) return playIndex ? jumpTo(playIndex - 1, 0, chunks[playIndex - 1].els.length - 1) : jumpTo(0, 0, 0);
+  if (k >= c.els.length) { if (playIndex + 1 < chunks.length) jumpTo(playIndex + 1, 0, 0); return; }
+  jumpTo(playIndex, 0, k);
+}
+
+function skipSection(dir) {
+  if (!active) return;
+  const heads = chunks.map((c, i) => c.title != null || i === 0 ? i : -1).filter(i => i >= 0);
+  const here = heads.filter(i => i <= playIndex).at(-1);
+  if (dir > 0) { const next = heads.find(i => i > playIndex); if (next != null) jumpTo(next); return; }
+  const deep = playIndex > here || (!waiting && position() > 3);
+  jumpTo(deep ? here : heads.filter(i => i < here).at(-1) ?? 0);
+}
+backBtn.addEventListener('click', e => e.shiftKey ? skipSection(-1) : skipSentence(-1));
+fwdBtn.addEventListener('click', e => e.shiftKey ? skipSection(1) : skipSentence(1));
+
+// Keyboard media keys, headphone buttons and the Now Playing panel.
+if ('mediaSession' in navigator) {
+  const on = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch {} };
+  on('play', () => { if (!active) start(); else if (paused) togglePause(); });
+  on('pause', () => { if (active && !paused) togglePause(); });
+  on('previoustrack', () => skipSentence(-1));
+  on('nexttrack', () => skipSentence(1));
+  on('seekbackward', () => skipSentence(-1));
+  on('seekforward', () => skipSentence(1));
+}
+
+function start() {
+  const text = textEl.value;
+  if (!text.trim()) { setStatus('Paste some text first.'); textEl.focus(); return; }
+  if (!voice) { setStatus('Pick a voice first.'); return; }
+  stopPreview();
+  editing = false; idleWords = null; idleChunks = [];
+  const mySession = ++session;
+  active = true; paused = false; playIndex = 0; seekTo = 0; seekSent = null; landing = null;
+  chunks = buildReader(text);
+  if (!chunks.length) { active = false; chunks = []; showText(); setStatus('Nothing to read in that text.'); return; }
+  if (sleepAt && Date.now() >= sleepAt) { sleepAt = 0; sleepEl.value = 'off'; }
+  const d = documentFor(text);
+  playIndex = d.part; seekTo = d.offset;
+  lastSave = Date.now();
+  if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: d.title, artist: 'Read Aloud' });
+  aborter = new AbortController();
+  textEl.hidden = true; reader.hidden = false; reader.scrollTop = 0;
+  reader.classList.remove('idle'); editBtn.hidden = false; editBtn.textContent = 'Edit text';
+  stopBtn.disabled = false;
+  buildTimeline();
+  renderOutline();
+  showPrepState();
+  setPlayButton();
+  playCurrent();
+  generateAll(mySession);
+  prepare(0);
+  requestAnimationFrame(tick);
+}
+
+function stop() {
+  if (!active) return;
+  rememberPlace();
+  session++;
+  active = false; paused = false; waiting = false; seekSent = null; landing = null;
+  audio.pause(); audio.removeAttribute('src');
+  aborter.abort();
+  chunks.forEach(c => c.url && URL.revokeObjectURL(c.url));
+  chunks = [];
+  const top = reader.scrollTop;
+  showText();
+  reader.scrollTop = top;
+  timeline.innerHTML = '<span class="hint">The reading appears here as a waveform. Click it to jump around.</span>';
+  stopBtn.disabled = true;
+  restNeedle();
+  setPlayButton();
+  setStatus('');
+}
+
+function togglePause() {
+  if (!active) return;
+  paused = !paused;
+  if (paused) { audio.pause(); rememberPlace(); }
+  else { stopPreview(); if (!waiting) audio.play().catch(() => {}); }
+  setPlayButton();
+  showProgress();
+}
+
+// Word count under the transport, while nothing is being read.
+function describeText() {
+  const has = !!textEl.value.trim(), n = idleWords ?? wordCount(textEl.value);
+  countEl.textContent = has ? `${n.toLocaleString()} ${n === 1 ? 'word' : 'words'}` : 'No text yet';
+  showPrepState();
+  clearBtn.hidden = editBtn.hidden = exportBtn.hidden = !has;
+  $('docvoicewrap').hidden = !has || !voicesLoaded;
+  updateMeter();
+}
+
+// While nothing is being read: shows the text formatted, or the plain box when it is empty or being edited.
+function showText() {
+  if (active) return;
+  const text = textEl.value, formatted = !!text.trim() && !editing;
+  idleWords = null;
+  idleChunks = formatted ? buildReader(text) : [];
+  if (formatted) idleWords = sumWords(idleChunks);
+  else reader.innerHTML = '';
+  reader.classList.add('idle');
+  reader.hidden = !formatted; textEl.hidden = formatted;
+  editBtn.textContent = formatted ? 'Edit text' : 'Done';
+  describeText();
+  renderOutline();
+  prepare();
+}
+
+// ---------- saving the reading as one audio file ----------
+let exporting = false;
+async function exportAudio() {
+  if (exporting || !textEl.value.trim()) return;
+  if (!voice) { setStatus('Pick a voice first.'); return; }
+  if (!active && !idleChunks.length) { editing = false; showText(); }
+  const parts = (active ? chunks : idleChunks).map(c => c.text);
+  if (!parts.length) { setStatus('Nothing to read in that text.'); return; }
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const title = (currentDoc() || {}).title || titleOf(textEl.value), v = voice, speed = Number(speedEl.value);
+  exporting = true; exportBtn.disabled = true;
+  try {
+    for (let i = 0; i < parts.length; i++) {
+      exportBtn.textContent = `Making audio, part ${i + 1} of ${parts.length}`;
+      const res = await post('/api/speak', { text: parts[i], voice: v, store: true });
+      if (!res.ok) throw new Error((await res.json()).error);
+    }
+    exportBtn.textContent = 'Writing the file…';
+    const res = await post('/api/export', { parts, voice: v, title, speed });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    setStatus(`Saved “${data.name}” to Downloads at ${data.speed.toFixed(2)}× speed.`);
+  } catch (e) {
+    setStatus('Could not save the audio: ' + (e.message || 'something went wrong.'), true);
+  }
+  exporting = false; exportBtn.disabled = false; exportBtn.textContent = 'Save audio';
+}
+exportBtn.addEventListener('click', exportAudio);
+textEl.addEventListener('input', () => {
+  const wasPaste = pasted;
+  pasted = false;
+  if (wasPaste && isUrl(textEl.value)) { openText(textEl.value); return; }
+  syncDoc();
+  if (wasPaste && !editing) showText(); else describeText();
+});
+editBtn.addEventListener('click', () => {
+  if (active) stop();
+  editing = textEl.hidden;
+  showText();
+  if (editing) textEl.focus();
+});
+clearBtn.addEventListener('click', () => { closeDoc(); setStatus(''); textEl.focus(); });
+
+playBtn.addEventListener('click', () => active ? togglePause() : start());
+stopBtn.addEventListener('click', stop);
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (!active) start(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key === 'v' && !active && textEl.hidden && !e.target.closest('input, textarea')) {
+    // Paste over the formatted view: hand it to the box, with everything selected, so it starts a new document.
+    editing = false; reader.hidden = true; textEl.hidden = false; editBtn.textContent = 'Done';
+    textEl.focus(); textEl.select();
+  }
+  else if (e.key === 'Escape') { if (previewId) stopPreview(); else if (active) stop(); }
+  else if (e.key === ' ' && active && !e.target.closest('button, input, textarea, select')) { e.preventDefault(); togglePause(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input, textarea, select')) {
+    e.preventDefault();
+    (e.shiftKey ? skipSection : skipSentence)(e.key === 'ArrowLeft' ? -1 : 1);
+  }
+});
+
+playBtn.disabled = true;
+setPlayButton();
+applySpeed();
+describeText();
+setStatus('');
+loadDocs();
+loadVoices();
+</script>
+</body>
+</html>
