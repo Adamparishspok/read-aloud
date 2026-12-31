@@ -25,6 +25,8 @@ from pathlib import Path
 HOST, PORT = "127.0.0.1", int(os.environ.get("READ_ALOUD_PORT") or 4777)
 BACKEND = os.environ.get("VOICESTUDIO_URL", "http://127.0.0.1:3900").rstrip("/")
 FAST_ENGINE = "kittentts"    # preset voices, quicker than playback
+FAST_NAMES = {"expr-voice-2-m": "Jasper", "expr-voice-2-f": "Bella", "expr-voice-3-m": "Bruno", "expr-voice-3-f": "Luna",
+              "expr-voice-4-m": "Hugo", "expr-voice-4-f": "Rosie", "expr-voice-5-m": "Leo", "expr-voice-5-f": "Kiki"}
 CLONE_ENGINES = ("voxcpm2", "omnivoice")   # your saved voices, slower: the first of these that is installed
 HERE = Path(__file__).parent
 # VoiceStudio's command line tool, which ships inside its app.
@@ -46,7 +48,7 @@ JOBS_FILE = DATA / "prepare.json"
 JOBS, JOBS_LOCK = {}, threading.Condition()
 FAILED = {}   # clips the engine would not make, so one bad part does not hold up the rest
 START_LOCK = threading.Lock()
-# What a voice says when it is previewed. These clips are made before anything else, so a preview plays at once.
+# What a voice says when it is previewed. These clips are made when no document is waiting, so a preview plays at once.
 SAMPLE = "Here is how this voice sounds when it reads your text aloud."
 PREVIEWS = []   # voice ids
 
@@ -159,9 +161,7 @@ def list_voices():
         kitten = next(e for e in engines if e.get("id") == FAST_ENGINE)
         if kitten.get("available"):
             for v in kitten.get("preset_voices") or []:
-                num = "".join(c for c in v if c.isdigit())
-                sex = "female" if v.endswith("-f") else "male"
-                fast.append({"id": f"{FAST_ENGINE}|{v}", "name": f"Fast voice {num} ({sex})"})
+                fast.append({"id": f"{FAST_ENGINE}|{v}", "name": FAST_NAMES.get(v, v)})
     except Exception:
         pass
     if not CLI:
@@ -284,6 +284,18 @@ def progress(doc_id):
         return {"ready": made.count("1"), "total": len(made), "made": made, "voice": job["voice"]}
 
 
+def made(voices, parts):
+    """How many of these parts each voice has already been made for."""
+    if not isinstance(voices, list) or not isinstance(parts, list) or len(voices) > 1000 or len(parts) > 20000:
+        raise RuntimeError("Could not look that up")
+    try:
+        names = set(os.listdir(CLIPS))
+    except OSError:
+        names = set()
+    counts = {str(v): sum(clip_path(str(p), str(v)).name in names for p in parts) for v in voices} if names else {}
+    return {"total": len(parts), "counts": {v: n for v, n in counts.items() if n}}
+
+
 def prepare(doc_id, voice, parts, at):
     """Asks for every clip of a document to be made in the background, starting at part `at`."""
     if not doc_id or not known_voice(voice) or not isinstance(parts, list) or len(parts) > 20000:
@@ -308,11 +320,7 @@ def prepare(doc_id, voice, parts, at):
 
 
 def next_clip():
-    """Call with JOBS_LOCK held. The newest document first, from the listener's place onwards."""
-    for voice in PREVIEWS:
-        path = clip_path(SAMPLE, voice)
-        if FAILED.get(path.name, 0) < 3 and not path.exists():
-            return SAMPLE, voice
+    """Call with JOBS_LOCK held. The newest document first, from the listener's place onwards, then previews."""
     for doc_id in reversed(list(JOBS)):
         job = JOBS[doc_id]
         parts, count = job["parts"], len(job["parts"])
@@ -321,6 +329,10 @@ def next_clip():
             path = clip_path(text, job["voice"])
             if text.strip() and FAILED.get(path.name, 0) < 3 and not path.exists():
                 return text, job["voice"]
+    for voice in PREVIEWS:
+        path = clip_path(SAMPLE, voice)
+        if FAILED.get(path.name, 0) < 3 and not path.exists():
+            return SAMPLE, voice
     return None
 
 
@@ -627,7 +639,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local():
             return
-        if self.path not in ("/api/speak", "/api/documents", "/api/export", "/api/fetch", "/api/pdf", "/api/prepare"):
+        if self.path not in ("/api/speak", "/api/documents", "/api/export", "/api/fetch", "/api/pdf", "/api/prepare", "/api/made"):
             return self.send_json(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length)
@@ -648,6 +660,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/prepare":
             try:
                 return self.send_json(200, prepare(str(data.get("id", "")), str(data.get("voice", "")), data.get("parts"), data.get("at")))
+            except Exception as e:
+                return self.send_json(400, {"error": str(e)})
+        if self.path == "/api/made":
+            try:
+                return self.send_json(200, made(data.get("voices"), data.get("parts")))
             except Exception as e:
                 return self.send_json(400, {"error": str(e)})
         if self.path == "/api/export":

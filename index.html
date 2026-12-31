@@ -84,7 +84,7 @@
   .tabs button[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: 0 1px 1px rgba(0,0,0,.4); }
   .voices, .docs, .outline { overflow-y: auto; padding: 0 8px 12px; }
   .doctools { display: flex; gap: 6px; margin: 6px 0 2px; }
-  .doctools input, .doctools select, .sleep select, .docvoice select, .prefs textarea {
+  .doctools input, .doctools select, .sleep select, .prefs textarea {
     font: inherit; color: var(--text); background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px;
   }
   .doctools input { flex: 1; min-width: 0; -webkit-user-select: text; user-select: text; }
@@ -170,8 +170,6 @@
   #reader.idle.prepknown .s.pending { color: var(--muted); }
   .clip.making { background-size: 17px 17px; animation: stripes .7s linear infinite; }
   @keyframes stripes { to { background-position: 17px 0; } }
-  .docvoice { margin-right: 6px; white-space: nowrap; }
-  .docvoice select { max-width: 230px; margin-left: 6px; }
   .link-btn { color: var(--muted); padding: 3px 8px; border-radius: 6px; }
   .link-btn:hover { color: var(--text); background: var(--raised); }
   .link-btn:disabled { color: var(--faint); background: none; }
@@ -411,7 +409,7 @@
   .doc .bar, .sec .bar { background: #050506; box-shadow: 0 1px 0 rgba(255,255,255,.06); }
   .doc .bar i, .sec .bar i, .prepbar i { box-shadow: 0 0 6px rgba(92,200,194,.7); }
   .doc.finished .bar i { box-shadow: none; }
-  .doctools input, .doctools select, .docvoice select, .prefs textarea {
+  .doctools input, .doctools select, .prefs textarea {
     border: 1px solid #000; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.07);
   }
 
@@ -431,8 +429,6 @@
   .scriptbar .link-btn:hover { color: #fff; background: linear-gradient(180deg, #5a5d62, #36383c 55%, #2a2c2f); }
   .scriptbar .link-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
   .scriptbar .link-btn:disabled { color: var(--wave); background: #111214; box-shadow: inset 0 1px 3px #000; }
-  .docvoice { font: 600 11px var(--label); letter-spacing: .07em; text-transform: uppercase; }
-  .docvoice select { text-transform: none; letter-spacing: 0; font: 12px var(--ui); }
   #reader .s.now { background: rgba(92,200,194,.16); box-shadow: 0 0 0 2px rgba(92,200,194,.16), 0 0 18px rgba(92,200,194,.18); }
 
   /* ---------- scope: the reading as a waveform ---------- */
@@ -471,6 +467,68 @@
   @media (max-width: 960px) { .vu { display: none; } }
   @media (max-width: 940px) { .sleep { display: none; } }
   @media (max-width: 740px) { .clock .of, .clock #total { display: none; } }
+
+  /* ---------- voices: a drawer over the script ---------- */
+  .work { position: relative; }
+  .face { display: block; flex: none; overflow: hidden; border-radius: 6px; background: #0a0b0c; box-shadow: inset 0 0 0 1px #000, 0 1px 0 rgba(255,255,255,.12); }
+  .face svg { display: block; width: 100%; height: 100%; }
+  .scriptbar > span:last-of-type { display: flex; align-items: center; flex: none; }
+  .scriptbar > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .docvoice {
+    display: flex; align-items: center; gap: 8px; max-width: 250px; margin: 0 4px; padding: 3px 12px 3px 4px; border-radius: 5px;
+    text-transform: none; letter-spacing: 0; font: 600 13px var(--ui); color: #fff; border: 1px solid #050506;
+    background: linear-gradient(180deg, #505358, #303236 55%, #26282b); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #050506;
+  }
+  .docvoice:hover { background: linear-gradient(180deg, #5a5d62, #36383c 55%, #2a2c2f); }
+  .docvoice[aria-expanded="true"] { color: var(--wave); background: #111214; box-shadow: inset 0 1px 3px #000; }
+  .docvoice .face { width: 28px; height: 28px; border-radius: 4px; }
+  .docvoice .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .link-btn.go, .scriptbar .link-btn.go {
+    color: #06201e; font-weight: 600; border: 1px solid #050506; padding: 4px 13px; border-radius: 5px;
+    background: linear-gradient(180deg, #8ee4df, var(--wave) 50%, #45aaa5); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 #050506;
+  }
+  .link-btn.go:hover, .scriptbar .link-btn.go:hover { color: #06201e; background: linear-gradient(180deg, #a5efea, #6fd6d0 50%, #4fb8b2); }
+  .link-btn.go:active { transform: translateY(2px); box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
+  .link-btn.go:disabled { color: #8d95a3; background: #1a1c1e; box-shadow: inset 0 1px 3px #000; }
+
+  .vpanel {
+    position: absolute; top: 0; right: 0; bottom: 0; width: min(452px, 100%); z-index: 5;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #1b1c1f; border-left: 1px solid #000;
+    box-shadow: inset 1px 0 0 rgba(255,255,255,.08), -18px 0 34px rgba(0,0,0,.55);
+    transform: translateX(104%); visibility: hidden; transition: transform .24s cubic-bezier(.2,.8,.2,1), visibility 0s .24s;
+  }
+  .vpanel.open { transform: none; visibility: visible; transition: transform .24s cubic-bezier(.2,.8,.2,1); }
+  .vpanel header { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #000; background: linear-gradient(180deg, #33363a, #232528); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+  .vpanel header h2 { margin: 0; font-size: 15px; flex: 1; white-space: nowrap; }
+  .vpanel header input { width: 150px; font: inherit; color: var(--text); background: var(--well); border: 1px solid #000; border-radius: 5px; padding: 4px 8px; -webkit-user-select: text; user-select: text; }
+  .vpanel header input::placeholder { color: #8b8f96; }
+  .vpanel .link-btn:not(.go) { color: #d3d6da; padding: 4px 10px; border-radius: 5px; border: 1px solid #050506; background: linear-gradient(180deg, #505358, #303236 55%, #26282b); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #050506; }
+  .vlist { overflow-y: auto; padding: 2px 14px 18px; }
+  .vlist h3 { margin: 16px 2px 8px; font: 600 13px var(--ui); color: var(--text); display: flex; justify-content: space-between; gap: 10px; }
+  .vlist h3 span { font-weight: 400; color: var(--muted); }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px 4px; list-style: none; margin: 0 -6px; padding: 0; }
+  .vcard { position: relative; min-width: 0; }
+  .vcard .pick { display: block; width: 100%; padding: 6px 6px 8px; text-align: left; border-radius: 9px; white-space: normal; overflow: visible; }
+  .vcard .pick:hover { background: rgba(255,255,255,.05); }
+  .vcard .face { width: 100%; aspect-ratio: 1; border-radius: 7px; }
+  .vcard .name { display: block; margin-top: 7px; font-size: 12.5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .vcard .got { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.3; color: var(--wave); font-variant-numeric: tabular-nums; }
+  .vcard.on .pick { background: #0c1717; box-shadow: 0 0 0 2px var(--wave); }
+  .vcard.on .name { font-weight: 600; }
+  .vcard .hear { position: absolute; top: 6px; left: 6px; right: 6px; aspect-ratio: 1; pointer-events: none; }
+  .vcard .pv { position: absolute; bottom: 5px; right: 5px; margin: 0; width: 28px; height: 28px; pointer-events: auto; }
+  .vcard[data-state="playing"] .pv { color: #2a1a00; background: radial-gradient(circle at 50% 30%, #ffe3a6, var(--head) 60%, #b97a10); }
+  .vpanel footer { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 13px; padding: 13px 14px 15px; border-top: 1px solid #000; background: #131416; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .vpanel footer .face { width: 74px; height: 74px; grid-row: span 2; }
+  .vsum strong { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vsum p { margin: 1px 0 0; color: #b3b9c3; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  .vbar { height: 4px; margin-top: 6px; border-radius: 2px; background: #050506; overflow: hidden; }
+  .vbar i { display: block; height: 100%; background: var(--wave); transition: width .4s ease-out; }
+  .vacts { grid-column: 2; display: flex; gap: 8px; margin-top: 6px; }
+  @media (max-width: 960px) { .docvoice { max-width: 150px; } }
+  @media (max-width: 860px) { .prepnote { display: none; } }
+  @media (max-width: 700px) { .docvoice .who { display: none; } .docvoice { padding-right: 4px; } .scriptbar { padding: 8px 10px; } }
+  @media (prefers-reduced-motion: reduce) { .vpanel, .vpanel.open, .vbar i { transition: none; } }
 </style>
 </head>
 <body>
@@ -510,13 +568,13 @@
 </header>
 
 <div class="work">
-  <nav class="side" aria-label="Documents and voices">
+  <nav class="side" aria-label="Documents and settings">
     <div class="tabs" role="tablist">
-      <button id="tab-docs" role="tab" aria-controls="docs" aria-selected="false">Documents</button>
+      <button id="tab-docs" role="tab" aria-controls="docs" aria-selected="true">Documents</button>
       <button id="tab-outline" role="tab" aria-controls="outline" aria-selected="false">Outline</button>
-      <button id="tab-voices" role="tab" aria-controls="voices" aria-selected="true">Voices</button>
+      <button id="tab-voices" role="tab" aria-controls="voices" aria-selected="false">Settings</button>
     </div>
-    <div class="docs" id="docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
+    <div class="docs" id="docs" role="tabpanel" aria-labelledby="tab-docs">
       <div class="doctools" id="doctools" hidden>
         <input id="docfind" type="search" placeholder="Search" aria-label="Search documents" spellcheck="false">
         <select id="docsort" aria-label="Sort documents">
@@ -528,8 +586,7 @@
       <div id="doclist"></div>
     </div>
     <div class="outline" id="outline" role="tabpanel" aria-labelledby="tab-outline" hidden></div>
-    <div class="voices" id="voices" role="tabpanel" aria-labelledby="tab-voices">
-      <div id="voicelist"><p class="empty">Loading voices…</p></div>
+    <div class="voices" id="voices" role="tabpanel" aria-labelledby="tab-voices" hidden>
       <div class="prefs">
         <h2>Skipped parts</h2>
         <label class="check"><input type="checkbox" id="cue"> Say “table omitted” or “code omitted” when one is skipped</label>
@@ -544,7 +601,8 @@
       <span><span id="count">No text yet</span><span id="prepnote" class="prepnote" hidden></span></span>
       <div class="prepbar" id="prepbar" hidden><i></i></div>
       <span>
-        <label class="docvoice" id="docvoicewrap" title="The voice this document is read in" hidden>Voice<select id="docvoice"></select></label>
+        <button id="makebtn" class="link-btn go" hidden>Make audio</button>
+        <button id="docvoice" class="docvoice" aria-haspopup="dialog" aria-expanded="false" aria-controls="vpanel" title="Choose the voice (V)"><span class="face" aria-hidden="true"></span><span class="who">Voices</span></button>
         <button id="export" class="link-btn" title="Saves the whole reading as one audio file in Downloads" hidden>Save audio</button>
         <button id="edit" class="link-btn" hidden>Edit text</button>
         <button id="clear" class="link-btn" hidden>New document</button>
@@ -553,6 +611,26 @@
     <textarea id="text" placeholder="Paste text, markdown or a web address here. You can also drop a text, markdown or PDF file." autofocus spellcheck="false"></textarea>
     <div id="reader" hidden></div>
   </section>
+  <aside class="vpanel" id="vpanel" role="dialog" aria-labelledby="vp-title" inert>
+    <header>
+      <h2 id="vp-title">Choose a voice</h2>
+      <input id="vfind" type="search" placeholder="Search" aria-label="Search voices" spellcheck="false">
+      <button id="vclose" class="link-btn">Close</button>
+    </header>
+    <div class="vlist" id="voicelist"><p class="empty">Loading voices…</p></div>
+    <footer id="vfoot" hidden>
+      <span class="face" aria-hidden="true"></span>
+      <div class="vsum">
+        <strong id="vname"></strong>
+        <p id="vstate"></p>
+        <div class="vbar" id="vbar"><i></i></div>
+      </div>
+      <div class="vacts">
+        <button id="vgo" class="link-btn go"></button>
+        <button id="vlook" class="link-btn" title="Draw a different picture for this voice">New picture</button>
+      </div>
+    </footer>
+  </aside>
 </div>
 
 <div class="timeline" id="timeline" aria-label="Reading timeline">
@@ -640,7 +718,7 @@ const previewClips = new Map();   // voice id -> clip URL, so a second listen is
 let previewId = null, previewAborter = null;
 
 function voiceRow(id) {
-  return [...voicesEl.querySelectorAll('.voice')].find(li => li.dataset.id === id);
+  return [...voicesEl.querySelectorAll('.vcard')].find(li => li.dataset.id === id);
 }
 
 function setPreviewState(id, state) {
@@ -692,43 +770,299 @@ async function previewVoice(id) {
   }
 }
 
-// Each document keeps its own voice. Clips already made in another voice stay saved, so switching back is instant.
-const docVoiceEl = $('docvoice'), voiceNames = new Map();
-docVoiceEl.addEventListener('change', () => pickVoice(docVoiceEl.value));
+// ---------- pictures of the voices ----------
+// Every voice gets a drawn portrait. Its name decides what can be told from a name (age, a helmet, a hood);
+// the rest is picked by a number made from its id, so a voice always looks the same.
+const looks = JSON.parse(localStorage.getItem('looks') || '{}');   // voice id -> how many times New picture was pressed
 
-// A voice was chosen by hand: it becomes this document's voice, and the one new documents start with.
-function pickVoice(id) {
+function portrait(id) {
+  const name = (voiceNames.get(id) || id).toLowerCase(), has = re => re.test(name);
+  let h = 2166136261;
+  for (const c of id + '#' + (looks[id] || 0)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const roll = n => { h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return (h >>> 0) % n; };
+  const pick = list => list[roll(list.length)];
+  const own = shortName(id).toLowerCase().split(/[\s,]+/).filter(w => !/^(the|old|young|warden|brother|sister)$/.test(w))[0] || '';
+  const fem = /-f$/.test(id) || (!/-m$/.test(id) && !has(/\b(man|male|boy|brother|father|king|lord)\b/) && (has(/woman|female|girl|lady|queen|mother|sister|witch/) || /a$|ie$/.test(own) || (!/(us|as|is|ic)$/.test(own) && roll(3) === 0)));
+  const old = has(/\bold\b|elder|wise|grand|ancient/), young = has(/young|boy|girl|kid|child/);
+  const role = has(/narrator|announcer|storyteller/) ? 'narrator' : has(/guard|knight|soldier|captain|warden/) ? 'helmet'
+    : has(/smith|forge/) ? 'smith' : has(/cook|chef|baker/) ? 'cook' : has(/seer|witch|oracle|mage|wizard|caller/) ? 'seer'
+    : has(/grave|death|shadow|lord|dark\b/) ? 'hood' : has(/brother|monk|priest|friar/) ? 'monk' : '';
+  const bg = pick(['#2f6f6c', '#b5832f', '#8f3f33', '#46597a', '#66703a', '#74476a', '#a89868', '#56666e']);
+  const skin = pick(['#f0c9a4', '#e3b184', '#c98d5e', '#a66d43', '#7d4e30', '#5c3823']);
+  const hair = old ? pick(['#d9d9d4', '#b8bab9', '#eeeae0']) : pick(['#1f1a18', '#3b2417', '#5f3719', '#8c4a1f', '#b98a3e', '#2b2b33']);
+  const cloth = role === 'narrator' ? '#23262b' : pick(['#22343a', '#3c2a2f', '#30343d', '#41402c', '#4b3a27', '#263246']);
+  const line = '#1a1413', wide = has(/deep|resonant|husky|forge|smith/) ? 3 : fem || young ? -2 : 0;
+  const L = 32 - wide, R = 64 + wide;   // the sides of the face
+  const face = `M${L} 40 Q${L} 22 48 22 Q${R} 22 ${R} 40 L${R - 1} 50 Q${R - 3} ${fem ? 62 : 64} 48 ${fem ? 69 : 70} Q${L + 3} ${fem ? 62 : 64} ${L + 1} 50Z`;
+  const out = [`<rect width="96" height="96" fill="${bg}"/><circle cx="66" cy="30" r="34" fill="#fff" opacity=".1"/>`];
+  const style = fem ? pick(['long', 'bob', 'bun', 'curls']) : pick(['short', 'swept', 'crop', 'curls', old ? 'bald' : 'short']);
+  const covered = ['helmet', 'seer', 'hood', 'cook', 'smith'].includes(role);
+  // hair behind the head
+  if (!['seer', 'hood', 'monk'].includes(role)) {
+    if (style === 'long') out.push(`<path d="M27 40 Q26 15 48 15 Q70 15 69 40 L73 80 L23 80Z" fill="${hair}"/>`);
+    if (style === 'bob') out.push(`<path d="M27 40 Q26 15 48 15 Q70 15 69 40 L71 62 Q60 68 48 66 Q36 68 25 62Z" fill="${hair}"/>`);
+    if (style === 'bun' && !covered) out.push(`<circle cx="48" cy="13" r="9" fill="${hair}"/>`);
+    if (style === 'curls') out.push([[29, 34], [31, 23], [40, 16], [51, 14], [62, 19], [67, 29], [68, 40], [28, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${hair}"/>`).join(''));
+  }
+  if (role === 'seer' || role === 'hood') out.push(`<path d="M48 6 Q76 10 76 46 L86 96 L10 96 L20 46 Q20 10 48 6Z" fill="${role === 'hood' ? '#202226' : cloth}"/><path d="M48 15 Q69 18 68 44 Q66 72 48 76 Q30 72 28 44 Q27 18 48 15Z" fill="#0c0d0f" opacity=".75"/>`);
+  // shoulders and neck
+  out.push(`<path d="M10 96 Q12 77 34 74 L48 78 L62 74 Q84 77 86 96Z" fill="${cloth}"/><path d="M40 60 H56 V74 Q48 83 40 74Z" fill="${skin}"/><path d="M40 65 Q48 74 56 65 V69 Q48 79 40 69Z" fill="${line}" opacity=".22"/>`);
+  if (role === 'monk') out.push('<path d="M16 96 Q20 68 40 67 Q48 80 56 67 Q76 68 80 96Z" fill="#5a4129"/><path d="M40 67 Q48 80 56 67 L60 72 Q48 90 36 72Z" fill="#3c2a1a"/>');
+  if (role === 'smith') out.push('<path d="M34 80 L38 74 M62 80 L58 74" stroke="#7a4a22" stroke-width="5"/><path d="M33 81 H63 V96 H33Z" fill="#7a4a22"/>');
+  if (role === 'helmet') out.push('<path d="M8 96 Q10 78 30 76 L38 84 L58 84 L66 76 Q86 78 88 96Z" fill="#7d858c"/><path d="M30 76 L38 84 L58 84 L66 76" fill="none" stroke="#4b5258" stroke-width="2"/>');
+  // ears, face
+  if (!['seer', 'hood', 'helmet'].includes(role)) out.push(`<circle cx="${L}" cy="46" r="4.500" fill="${skin}"/><circle cx="${R}" cy="46" r="4.500" fill="${skin}"/>`);
+  out.push(`<path d="${face}" fill="${skin}"/><path d="M48 22 Q${R} 22 ${R} 40 L${R - 1} 50 Q${R - 3} 64 48 70 Q58 58 56 42 Q55 28 48 22Z" fill="${line}" opacity=".12"/>`);
+  if (role === 'hood') out.push(`<path d="M${L} 40 Q${L} 22 48 22 Q${R} 22 ${R} 40 L${R} 46 Q48 38 ${L} 46Z" fill="#0c0d0f" opacity=".55"/>`);
+  // beard
+  const beard = !fem && !young && (old || role === 'smith' || roll(3) === 0);
+  if (beard) out.push(`<path d="M${L + 1} 49 Q${L + 4} 56 41 55 Q48 51 55 55 Q${R - 4} 56 ${R - 1} 49 Q${R - 1} ${old ? 74 : 68} 48 ${old ? 82 : 74} Q${L + 1} ${old ? 74 : 68} ${L + 1} 49Z" fill="${hair}"/>`);
+  else if (has(/husky|deep|dark/) && !fem) out.push(`<path d="M${L + 2} 52 Q48 58 ${R - 2} 52 Q${R - 3} 64 48 70 Q${L + 3} 64 ${L + 2} 52Z" fill="${line}" opacity=".2"/>`);
+  // eyes, brows, nose
+  const lidded = has(/velvet|relaxed|easy|smooth|wise|dark/), keen = has(/quick|bright|clear|confident/), stern = has(/dark|guard|deep|lord|steady|warden/);
+  const eye = x => lidded ? `<path d="M${x - 3.5} 44 H${x + 3.5} Q${x} 48.500 ${x - 3.5} 44Z" fill="${line}"/>` : `<ellipse cx="${x}" cy="44.500" rx="2.300" ry="${keen || young ? 3.1 : 2.5}" fill="${line}"/><circle cx="${x + .8}" cy="43.500" r=".8" fill="#fff"/>`;
+  const brow = (x, d) => `<path d="M${x - 4.5} ${38.5 + (stern ? -1.5 * d : keen ? -1 : 0)} L${x + 4.5} ${38.5 + (stern ? 1.5 * d : keen ? -1 : 0)}" stroke="${old ? '#8f9190' : hair}" stroke-width="${fem ? 1.8 : 2.700}" stroke-linecap="round"/>`;
+  out.push(eye(40.5), eye(55.5), brow(40.5, 1), brow(55.5, -1), `<path d="M48 45 L46 52 H49.500" fill="none" stroke="${line}" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`);
+  if (old) out.push(`<path d="M36 50 Q38 51 40 50 M56 50 Q58 51 60 50 M42 32 H54" fill="none" stroke="${line}" stroke-width="1" opacity=".4"/>`);
+  // mouth: open, as if speaking, for the livelier ones
+  const lip = fem ? '#9c3b38' : '#6b2f29';
+  if (keen || has(/young|cook|warm/) || roll(4) === 0) out.push(`<path d="M42.500 57.500 Q48 59 53.500 57.500 Q52.500 63.500 48 63.500 Q43.500 63.500 42.500 57.500Z" fill="${lip}"/><path d="M44 58.200 Q48 59.300 52 58.200 L51.500 59.800 H44.500Z" fill="#fff"/>`);
+  else out.push(`<path d="M43 59 Q48 ${stern ? 58.5 : 62} 53 59" fill="none" stroke="${beard ? '#4a201c' : lip}" stroke-width="2" stroke-linecap="round"/>`);
+  // hair in front, or what is worn on the head
+  if (role === 'helmet') out.push(`<path d="M28 42 Q26 12 48 11 Q70 12 68 42 L64 42 Q62 33 50.500 33 L50 48 H46 L45.500 33 Q34 33 32 42Z" fill="#9aa2a9"/><path d="M48 11 V33" stroke="#697178" stroke-width="3"/><path d="M28 42 Q26 12 48 11" fill="none" stroke="#dfe4e8" stroke-width="1.500" opacity=".7"/>`);
+  else if (role === 'cook') out.push('<path d="M31 32 H65 V23 Q76 20 71 10 Q65 3 57 7 Q48 -1 39 7 Q31 3 25 10 Q20 20 31 23Z" fill="#f4f1e8"/><path d="M31 27 H65 V33 H31Z" fill="#dcd7c9"/>');
+  else if (role === 'smith') out.push('<path d="M29 35 Q28 15 48 15 Q68 15 67 35 Q48 26 29 35Z" fill="#a33b2c"/><path d="M67 32 L77 38 L74 44 L66 36Z" fill="#86301f"/>');
+  else if (role === 'seer') out.push(`<path d="M48 26 L51 31 L48 36 L45 31Z" fill="#8ff0ea"/>`);
+  else if (role === 'monk') out.push(`<path d="M${L - 1} 42 Q${L - 2} 27 40 24 Q48 28 56 24 Q${R + 2} 27 ${R + 1} 42 L${R - 2} 34 Q48 28 ${L + 2} 34Z" fill="${hair}"/>`);
+  else if (role !== 'hood') {
+    if (style === 'short') out.push(`<path d="M${L - 1} 42 Q${L - 5} 15 48 14 Q${R + 5} 15 ${R + 1} 42 L${R - 2} 33 Q58 27 48 29 Q38 27 ${L + 2} 33Z" fill="${hair}"/>`);
+    if (style === 'swept') out.push(`<path d="M${L - 1} 42 Q${L - 6} 18 42 14 Q66 7 ${R + 2} 28 L${R + 1} 42 L${R - 2} 33 Q52 32 40 24 Q36 30 ${L + 2} 33Z" fill="${hair}"/>`);
+    if (style === 'crop') out.push(`<path d="M${L} 38 Q${L} 19 48 19 Q${R} 19 ${R} 38 Q60 27 48 27 Q36 27 ${L} 38Z" fill="${hair}"/>`);
+    if (style === 'curls') out.push([[36, 25], [44, 21], [53, 21], [60, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6.500" fill="${hair}"/>`).join(''));
+    if (style === 'long' || style === 'bob') out.push(`<path d="M${L - 2} 46 Q${L - 5} 16 48 16 Q${R + 5} 16 ${R + 2} 46 Q${R - 1} 32 ${style === 'long' ? '46 24 Q40 34' : '48 29 Q36 29'} ${L - 2} 46Z" fill="${hair}"/>`);
+    if (style === 'bun') out.push(`<path d="M${L - 1} 40 Q${L - 2} 18 48 18 Q${R + 2} 18 ${R + 1} 40 Q60 26 48 26 Q36 26 ${L - 1} 40Z" fill="${hair}"/>`);
+  }
+  if (role === 'narrator') out.push(`<g fill="none" stroke="#d8c48a" stroke-width="1.800"><circle cx="40.500" cy="45" r="6"/><circle cx="55.500" cy="45" r="6"/><path d="M46.500 44 Q48 43 49.500 44"/></g><path d="M${L - 3} 44 Q${L - 5} 11 48 11 Q${R + 5} 11 ${R + 3} 44" fill="none" stroke="#17181a" stroke-width="4"/><rect x="${L - 8}" y="38" width="8" height="16" rx="3.500" fill="#17181a"/><rect x="${R}" y="38" width="8" height="16" rx="3.500" fill="#17181a"/>`);
+  if (has(/wounded|hurt/)) out.push(`<path d="M${L} 34 L${R} 27 V33 L${L} 40Z" fill="#efe9da"/><circle cx="56" cy="31" r="2.500" fill="#a8322a"/>`);
+  return `<svg viewBox="0 0 96 96" aria-hidden="true">${out.join('')}</svg>`;
+}
+
+// ---------- choosing a voice ----------
+// The drawer lists every voice, with the ones already made for this document first. Picking one only selects it:
+// nothing is made or changed until the button at the bottom is pressed.
+const docVoiceEl = $('docvoice'), panel = $('vpanel'), voiceNames = new Map(), shortNames = new Map();
+let voiceGroups = [];      // [{label, note, ids}]
+let chosen = '';           // the voice selected in the drawer
+let madeCounts = {};       // voice id -> parts of this document already made in it
+let madeTotal = 0;
+
+const panelOpen = () => panel.classList.contains('open');
+const shortName = id => shortNames.get(id) || voiceNames.get(id) || 'the voice';
+const spokenParts = () => (active ? chunks : idleChunks).map(c => c.text);
+// Whether audio was asked for in the voice this document has now. Documents from before this was asked count if they were started.
+const approved = d => !!d && (d.make === undefined ? !!d.started && d.voice === voice : d.make === voice);
+
+// "Studio - Anna", "Studio - Ben" and so on become a group called Studio.
+function groupVoices(data) {
+  shortNames.clear();
+  const sets = new Map();
+  for (const v of data.saved) {
+    const m = v.name.match(/^(.+?) [-–—:] (.+)$/), key = m ? m[1] : '';
+    if (!sets.has(key)) sets.set(key, []);
+    sets.get(key).push([v.id, m && m[2]]);
+  }
+  const loose = [], groups = [];
+  for (const [key, list] of sets) {
+    if (!key || list.length < 3) { loose.push(...list.map(x => x[0])); continue; }
+    list.forEach(([id, short]) => shortNames.set(id, short[0].toUpperCase() + short.slice(1)));
+    groups.push({ label: key, note: 'slower to make', ids: list.map(x => x[0]) });
+  }
+  if (loose.length) groups.push({ label: groups.length ? 'Your other voices' : 'Your voices', note: 'slower to make', ids: loose });
+  voiceGroups = [{ label: 'Quick voices', note: 'ready soonest', ids: data.fast.map(v => v.id) }, ...groups].filter(g => g.ids.length);
+}
+
+function buildVoices() {
+  const q = $('vfind').value.trim().toLowerCase(), top = voicesEl.scrollTop;
+  const match = id => !q || voiceNames.get(id).toLowerCase().includes(q);
+  const here = [...voiceNames.keys()].filter(id => madeCounts[id] && match(id)).sort((a, b) => madeCounts[b] - madeCounts[a]);
+  const focus = document.activeElement?.closest?.('.vcard')?.dataset.id;
+  voicesEl.innerHTML = '';
+  const section = (label, note, ids) => {
+    if (!ids.length) return;
+    const h = document.createElement('h3'), ul = document.createElement('ul');
+    h.textContent = label;
+    if (note) { const s = document.createElement('span'); s.textContent = note; h.append(s); }
+    ul.className = 'vgrid';
+    for (const id of ids) {
+      const li = document.createElement('li'), pick = document.createElement('button'), pv = document.createElement('button');
+      li.className = 'vcard'; li.dataset.id = id; li.dataset.name = shortName(id);
+      pick.className = 'pick'; pick.title = voiceNames.get(id);
+      pick.innerHTML = `<span class="face">${portrait(id)}</span><span class="name"></span><span class="got"></span>`;
+      pick.querySelector('.name').textContent = shortName(id);
+      pick.addEventListener('click', () => choose(id));
+      pv.className = 'pv'; pv.title = 'Hear this voice';
+      pv.addEventListener('click', () => { choose(id); previewVoice(id); });
+      const hear = document.createElement('span');   // sits over the picture, so the button is not inside another button
+      hear.className = 'hear'; hear.append(pv);
+      li.append(pick, hear); ul.append(li);
+    }
+    voicesEl.append(h, ul);
+  };
+  section('Already made for this document', '', here);
+  for (const g of voiceGroups) section(g.label, g.note, g.ids.filter(id => match(id) && !here.includes(id)));
+  if (!voicesEl.children.length) voicesEl.innerHTML = '<p class="empty">No voices match that search.</p>';
+  voicesEl.dataset.here = here.join();
+  for (const li of voicesEl.querySelectorAll('.vcard')) setPreviewState(li.dataset.id, li.dataset.id === previewId ? (preview.paused ? 'loading' : 'playing') : '');
+  voicesEl.scrollTop = top;
+  if (focus) voiceRow(focus)?.querySelector('.pick').focus({ preventScroll: true });
+  showMade();
+}
+$('vfind').addEventListener('input', buildVoices);
+
+// Asks how much of this document has been made in each voice.
+async function countMade() {
+  const parts = spokenParts(), id = docId;
+  if (!voicesLoaded) return;
+  if (!parts.length) { madeCounts = {}; madeTotal = 0; }
+  else try {
+    const res = await fetch('/api/made', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voices: [...voiceNames.keys()], parts }),
+    });
+    const data = await res.json();
+    if (!res.ok || id !== docId) return;
+    madeCounts = data.counts; madeTotal = data.total;
+  } catch { return; }
+  if (!active) showPrepState();
+  if (panelOpen()) showMade();
+}
+
+// Brings the cards and the foot of the drawer up to date.
+function showMade() {
+  const here = [...voiceNames.keys()].filter(id => madeCounts[id]), shown = (voicesEl.dataset.here || '').split(',').filter(Boolean);
+  if (!$('vfind').value && (here.length !== shown.length || here.some(id => !shown.includes(id)))) { voicesEl.dataset.here = here.join(); return buildVoices(); }
+  for (const li of voicesEl.querySelectorAll('.vcard')) {
+    const id = li.dataset.id, n = madeCounts[id] || 0;
+    li.classList.toggle('on', id === chosen);
+    li.querySelector('.pick').setAttribute('aria-pressed', id === chosen);
+    li.querySelector('.got').textContent = [id === voice ? 'In use' : '', !n ? '' : n >= madeTotal ? 'Ready' : `${n} of ${madeTotal} parts`].filter(Boolean).join(', ');
+  }
+  const foot = $('vfoot'), go = $('vgo'), n = madeCounts[chosen] || 0, d = currentDoc(), current = chosen === voice;
+  foot.hidden = !chosen;
+  if (!chosen) return;
+  const face = foot.querySelector('.face'), key = chosen + (looks[chosen] || 0);
+  if (face.dataset.key !== key) { face.dataset.key = key; face.innerHTML = portrait(chosen); }
+  $('vname').textContent = shortName(chosen);
+  $('vbar').hidden = !madeTotal;
+  $('vbar').firstElementChild.style.width = madeTotal ? n / madeTotal * 100 + '%' : 0;
+  const making = current && approved(d) && n < madeTotal;
+  go.disabled = false; go.dataset.act = 'make'; go.classList.toggle('go', !making);
+  if (!d || !madeTotal) {
+    $('vstate').textContent = current ? 'New documents start with this voice.' : 'No document is open. This sets the voice for the next one.';
+    go.textContent = current ? 'In use' : 'Use this voice'; go.disabled = current; go.dataset.act = 'use';
+  } else if (n >= madeTotal) {
+    $('vstate').textContent = 'The audio for this document is ready.';
+    go.textContent = current ? 'In use' : 'Switch to this voice'; go.disabled = current; go.dataset.act = 'use';
+  } else if (making) {
+    $('vstate').textContent = `Making the audio now. ${n} of ${madeTotal} parts are ready.`;
+    go.textContent = 'Stop making'; go.dataset.act = 'halt'; go.disabled = active;
+    if (active) go.textContent = 'Making…';
+  } else {
+    $('vstate').textContent = n ? `${n} of ${madeTotal} parts are made. Make the other ${madeTotal - n}?` : `This document has no audio in this voice yet. Make all ${madeTotal} parts?`;
+    go.textContent = n ? 'Make the rest' : 'Make the audio';
+  }
+}
+
+function choose(id) {
+  if (chosen !== id) stopPreview();
+  chosen = id;
+  showMade();
+}
+
+function openPanel() {
+  if (panelOpen()) return;
+  chosen = voice;
+  panel.inert = false; panel.classList.add('open');
+  docVoiceEl.setAttribute('aria-expanded', 'true');
+  if (voicesLoaded) { buildVoices(); voicesEl.scrollTop = 0; countMade(); voiceRow(voice)?.querySelector('.pick').focus({ preventScroll: true }); }
+  else $('vclose').focus();
+}
+function closePanel() {
+  if (!panelOpen()) return;
+  stopPreview();
+  panel.classList.remove('open'); panel.inert = true;
+  docVoiceEl.setAttribute('aria-expanded', 'false');
+  docVoiceEl.focus();
+}
+docVoiceEl.addEventListener('click', () => panelOpen() ? closePanel() : openPanel());
+$('vclose').addEventListener('click', closePanel);
+$('vlook').addEventListener('click', () => {
+  looks[chosen] = (looks[chosen] || 0) + 1;
+  localStorage.setItem('looks', JSON.stringify(looks));
+  const card = voiceRow(chosen);
+  if (card) card.querySelector('.face').innerHTML = portrait(chosen);
+  if (chosen === voice) drawDocVoice();
+  showMade();
+});
+$('vgo').addEventListener('click', () => {
+  const act = $('vgo').dataset.act;
+  if (act === 'halt') { haltMaking(); return; }
+  pickVoice(chosen, act === 'make' || (madeCounts[chosen] || 0) >= madeTotal);
+  if (act === 'use') closePanel();
+});
+$('makebtn').addEventListener('click', () => pickVoice(voice, true));
+
+// Stops making audio for the document on show. The parts already made are kept.
+async function haltMaking() {
   const d = currentDoc();
-  if (id === voice && (!d || d.voice === id)) return;
-  const reading = active;
-  if (reading) stop();   // the place is kept, and the reading carries on from it in the new voice
+  if (!d) return;
+  d.make = ''; persistDocs();
+  try {
+    await fetch('/api/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id, voice, parts: [], at: 0 }) });
+  } catch {}
   prep = null;
-  setVoice(id);
+  await countMade();
+  describeText();
+}
+
+// Gives this document a voice, which new documents then start with too. make: its audio was asked for.
+function pickVoice(id, make) {
+  const d = currentDoc(), changed = id !== voice, reading = active && !paused;
+  if (active && changed) stop();   // the place is kept, and the reading carries on from it in the new voice
+  if (changed) prep = null;
   localStorage.setItem('voice', id);
-  if (d) { d.voice = id; updateDocRow(d); persistDocs(); }
-  if (reading) start();
+  if (d) { d.voice = id; if (make) d.make = id; else if (d.make === undefined && changed) d.make = ''; persistDocs(); }
+  setVoice(id);
+  if (d) updateDocRow(d);
+  if (reading && changed) start(); else prepare(0);
+  describeText();
+  if (panelOpen()) showMade();
+}
+
+function drawDocVoice() {
+  docVoiceEl.querySelector('.face').innerHTML = portrait(voice);
+  docVoiceEl.querySelector('.who').textContent = shortName(voice);
+  docVoiceEl.setAttribute('aria-label', `Voice: ${shortName(voice)}. Choose another`);
 }
 
 // Shows a voice as the one in use, without changing what any document is set to.
 function setVoice(id) {
   voice = id;
-  docVoiceEl.value = id;
-  voicesEl.querySelectorAll('.voice').forEach(li => {
-    const on = li.dataset.id === id;
-    li.classList.toggle('on', on);
-    li.querySelector('.pick').setAttribute('aria-pressed', on);
-  });
+  if (voiceNames.has(id)) drawDocVoice();
+  if (panelOpen()) { chosen = id; showMade(); }
   prepare();
 }
 
 // ---------- making the voice ahead of time ----------
-// The app makes every clip of the document on show in the background and keeps them,
-// so the reading is ready when you come back to it. It carries on with the window closed.
+// Once you ask for a document's audio, by pressing Make audio or Read, the app makes every clip in the
+// background and keeps them, so the reading is ready when you come back to it. It carries on with the window closed.
 function prepare(delay = 900) {
   clearTimeout(prepTimer);
   prepTimer = setTimeout(async () => {
     const d = currentDoc(), list = active ? chunks : idleChunks;
     if (!voicesLoaded || !voice || !d || !list.length) return;
+    if (!approved(d)) { await countMade(); return; }
     const at = active ? playIndex : d.started && !d.done ? Math.min(d.part, list.length - 1) : 0;
     try {
       const res = await fetch('/api/prepare', {
@@ -738,6 +1072,7 @@ function prepare(delay = 900) {
       });
       if (res.ok) showPrep(d.id, await res.json());
     } catch {}
+    if (panelOpen()) countMade();
   }, delay);
 }
 
@@ -746,7 +1081,9 @@ function showPrep(id, data) {
   // since: when and at what count this was first seen, to work out the time left
   prep = { id, ready: data.ready, total: data.total, made: data.made || '', voice: data.voice,
     since: same ? prep.since : { at: Date.now(), ready: data.ready } };
+  if (data.voice) { madeTotal = data.total; if (data.ready) madeCounts[data.voice] = data.ready; }
   if (!active) describeText();
+  if (panelOpen()) showMade();
 }
 
 // The line and bar that say how much of the voice is made, and the parts still to come shown dimmer.
@@ -755,7 +1092,18 @@ function showPrepState() {
   if (active && waiting) {   // the listener is waiting on the part being made
     note.hidden = false; bar.hidden = false; bar.classList.add('starting'); note.classList.remove('done');
     note.innerHTML = ICON.spinner;
-    note.append(`Making ${voiceNames.get(voice) || 'the voice'} for this part…`);
+    note.append(`Making ${shortName(voice)} for this part…`);
+    return;
+  }
+  const d = currentDoc(), ask = !active && voicesLoaded && !!d && idleChunks.length > 0 && !approved(d);
+  const have = madeCounts[voice] || 0, all = have >= idleChunks.length;
+  $('makebtn').hidden = !ask || all;
+  $('makebtn').textContent = have ? 'Make the rest' : 'Make audio';
+  if (ask) {
+    note.hidden = false; bar.hidden = true;
+    note.classList.toggle('done', !all);
+    note.textContent = all ? 'Audio ready' : have ? `${have} of ${idleChunks.length} parts made` : 'No audio yet';
+    reader.classList.remove('prepknown');
     return;
   }
   const on = !active && !!prep && prep.id === docId && prep.total > 0 && idleChunks.length > 0;
@@ -766,8 +1114,8 @@ function showPrepState() {
   if (prep.made.length === idleChunks.length)
     idleChunks.forEach((c, i) => c.els.forEach(el => el.classList.toggle('pending', prep.made[i] !== '1')));
   note.classList.toggle('done', !making);
-  if (!making) { note.textContent = 'Voice ready'; return; }
-  const name = voiceNames.get(prep.voice) || 'the voice', gained = prep.ready - prep.since.ready;
+  if (!making) { note.textContent = 'Audio ready'; return; }
+  const name = shortName(prep.voice), gained = prep.ready - prep.since.ready;
   let left = '';
   if (gained > 0) {
     const mins = (Date.now() - prep.since.at) / gained * (prep.total - prep.ready) / 60000;
@@ -780,51 +1128,30 @@ function showPrepState() {
 }
 
 setInterval(async () => {
-  if (active || !docId || !prep || prep.id !== docId || prep.ready >= prep.total) return;
+  if (panelOpen() && active) { countMade(); return; }
+  if (active || !docId || !prep || prep.id !== docId || prep.ready >= prep.total || !approved(currentDoc())) return;
   const id = docId;
   try {
     const res = await fetch('/api/prepare?id=' + encodeURIComponent(id));
     if (res.ok && id === docId) showPrep(id, await res.json());
   } catch {}
-}, 4000);
+}, 2000);
 
 async function loadVoices() {
   try {
     const res = await fetch('/api/voices');
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
-    voicesEl.innerHTML = ''; docVoiceEl.innerHTML = ''; voiceNames.clear();
+    voiceNames.clear();
     if (data.sample) SAMPLE = data.sample;
-    const group = (label, note, list) => {
-      if (!list.length) return;
-      const h = document.createElement('h2');
-      h.textContent = label;
-      if (note) { const s = document.createElement('span'); s.textContent = note; h.append(s); }
-      const ul = document.createElement('ul'), og = document.createElement('optgroup');
-      og.label = label; docVoiceEl.append(og);
-      for (const v of list) {
-        voiceNames.set(v.id, v.name);
-        og.append(new Option(v.name, v.id));
-        const li = document.createElement('li');
-        li.className = 'voice'; li.dataset.id = v.id; li.dataset.name = v.name;
-        const pv = document.createElement('button');
-        pv.className = 'pv'; pv.title = 'Preview';
-        pv.addEventListener('click', () => previewVoice(v.id));
-        const pick = document.createElement('button');
-        pick.className = 'pick'; pick.textContent = v.name; pick.title = v.name;
-        pick.addEventListener('click', () => pickVoice(v.id));
-        pick.addEventListener('dblclick', () => previewVoice(v.id));
-        li.append(pv, pick); ul.append(li);
-      }
-      voicesEl.append(h, ul);
-      list.forEach(v => setPreviewState(v.id, ''));
-    };
-    group('Fast voices', '', data.fast);
-    group('Your voices', 'slower to make', data.saved);
+    data.fast.forEach(v => voiceNames.set(v.id, v.name));
+    data.saved.forEach(v => voiceNames.set(v.id, v.name));
+    groupVoices(data);
     const all = [...data.fast, ...data.saved];
     voicesLoaded = true;
     const d = currentDoc();
     setVoice(d && voiceNames.has(d.voice) ? d.voice : voiceNames.has(voice) ? voice : all[0].id);
+    buildVoices();
     docs.forEach(updateDocRow);
     describeText();
     playBtn.disabled = false;
@@ -941,7 +1268,7 @@ function updateDocRow(d) {
   li.classList.toggle('finished', !!d.done);
   li.querySelector('.name').textContent = d.title;
   li.querySelector('.open').title = d.title;
-  li.querySelector('.meta').textContent = placeOf(d) + (voiceNames.has(d.voice) ? ' · ' + voiceNames.get(d.voice) : '');
+  li.querySelector('.meta').textContent = placeOf(d) + (voiceNames.has(d.voice) ? ' · ' + shortName(d.voice) : '');
   li.querySelector('.bar i').style.width = Math.round((d.done ? 1 : d.frac || 0) * 100) + '%';
 }
 
@@ -1093,7 +1420,7 @@ function documentFor(text) {
   const d = docs.find(x => x.id === docId && x.text === text) || docs.find(x => x.text === text) || newDoc(text);
   const resume = d.started && !d.done && d.part < chunks.length;
   if (!resume) Object.assign(d, { part: 0, offset: 0, frac: 0 });
-  Object.assign(d, { voice, parts: chunks.length, started: true, done: false, archived: false, updated: Date.now() });
+  Object.assign(d, { voice, make: voice, parts: chunks.length, started: true, done: false, archived: false, updated: Date.now() });
   docs = [d, ...docs.filter(x => x !== d)];
   docId = d.id;
   renderDocs(); persistDocs();
@@ -1122,7 +1449,7 @@ async function loadDocs() {
   } catch {}
   renderDocs();
   const latest = docs.find(d => !d.archived);
-  if (latest && !textEl.value) { showTab('docs'); openDoc(latest.id); }
+  if (latest && !textEl.value) openDoc(latest.id);
 }
 
 // ---------- markdown ----------
@@ -1794,7 +2121,6 @@ function describeText() {
   countEl.textContent = has ? `${n.toLocaleString()} ${n === 1 ? 'word' : 'words'}` : 'No text yet';
   showPrepState();
   clearBtn.hidden = editBtn.hidden = exportBtn.hidden = !has;
-  $('docvoicewrap').hidden = !has || !voicesLoaded;
   updateMeter();
 }
 
@@ -1811,6 +2137,7 @@ function showText() {
   editBtn.textContent = formatted ? 'Edit text' : 'Done';
   describeText();
   renderOutline();
+  madeCounts = {}; madeTotal = idleChunks.length;
   prepare();
 }
 
@@ -1867,7 +2194,8 @@ document.addEventListener('keydown', e => {
     editing = false; reader.hidden = true; textEl.hidden = false; editBtn.textContent = 'Done';
     textEl.focus(); textEl.select();
   }
-  else if (e.key === 'Escape') { if (previewId) stopPreview(); else if (active) stop(); }
+  else if (e.key === 'Escape') { if (previewId) stopPreview(); else if (panelOpen()) closePanel(); else if (active) stop(); }
+  else if (e.key === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); panelOpen() ? closePanel() : openPanel(); }
   else if (e.key === ' ' && active && !e.target.closest('button, input, textarea, select')) { e.preventDefault(); togglePause(); }
   else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input, textarea, select')) {
     e.preventDefault();
