@@ -20,7 +20,7 @@ After that it updates itself. It checks once a day, downloads a patch with only 
 
 - <kbd>⌘ Return</kbd> reads. <kbd>Space</kbd> pauses. <kbd>←</kbd> and <kbd>→</kbd> move by a sentence, or by a section with <kbd>Shift</kbd>.
 - <kbd>⌃ ⌥ R</kbd> in any app reads the selected text. macOS needs your permission for this: choose Allow Reading Selected Text in the menu bar icon. Without it, the shortcut reads the clipboard.
-- Your saved VoiceStudio voices are in the Voices tab. They sound better and take longer to make than the fast ones.
+- Click the voice at the top (or press V) to choose another, hear it, and make the audio. Your saved VoiceStudio voices are listed there too. They sound better and take longer to make than the quick ones.
 - Save audio writes the whole reading to Downloads as one file. Changing the speed of that file needs `ffmpeg`.
 
 Documents and finished clips are kept in `~/Library/Application Support/Read Aloud`. Clips take up to 4 GB, then the ones you used longest ago are deleted.
