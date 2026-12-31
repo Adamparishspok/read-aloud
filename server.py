@@ -169,8 +169,9 @@ def list_voices():
     out = subprocess.run([CLI, "--json", "voices", "list"],
                          capture_output=True, text=True, timeout=120)
     if out.returncode == 0:
+        # VoiceStudio's own demo voice introduces itself out loud, so it is left out.
         saved = [{"id": f"{clone}|{v['id']}", "name": v["name"]}
-                 for v in json.loads(out.stdout)]
+                 for v in json.loads(out.stdout) if str(v.get("is_demo") or 0) != "1"]
     if not fast and not saved:
         raise RuntimeError("No voices found. Is VoiceStudio running?")
     with JOBS_LOCK:
