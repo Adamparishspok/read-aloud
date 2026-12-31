@@ -622,6 +622,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path in ("/", "/index.html"):
             self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/portraits.jpg":
+            self.send(200, (HERE / "portraits.jpg").read_bytes(), "image/jpeg")
         elif self.path == "/favicon.ico":
             self.send(204, b"", "image/x-icon")
         elif self.path == "/api/documents":

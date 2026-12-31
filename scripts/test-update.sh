@@ -29,7 +29,7 @@ export EXTRA_PLIST="<key>LSEnvironment</key><dict>
   <key>VOICESTUDIO_URL</key><string>http://127.0.0.1:1</string><key>VOICESTUDIO_CLI</key><string>/usr/bin/false</string></dict>"
 
 mkdir -p "$T/new-source" "$T/old" "$T/new" "$T/feed" "$T/installed"
-cp -R app scripts server.py index.html LICENSE VERSION .sparkle "$T/new-source/"
+cp -R app scripts server.py index.html portraits.jpg LICENSE VERSION .sparkle "$T/new-source/"
 echo "<!-- the new version -->" >> "$T/new-source/index.html"
 VERSION=0.0.1 scripts/bundle.sh "$T/old" 2>/dev/null & A=$!
 VERSION=0.0.2 "$T/new-source/scripts/bundle.sh" "$T/new" 2>/dev/null & B=$!

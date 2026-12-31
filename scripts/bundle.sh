@@ -40,7 +40,7 @@ make_icon & ICON=$!
 swiftc -O -target arm64-apple-macos13.3 -F "$SPARKLE" -framework Sparkle \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks app/main.swift -o "$OUT/Contents/MacOS/Read Aloud"
 wait $ICON
-cp server.py index.html LICENSE "$OUT/Contents/Resources/"
+cp server.py index.html portraits.jpg LICENSE "$OUT/Contents/Resources/"
 cp "$SPARKLE/LICENSE" "$OUT/Contents/Resources/Sparkle-LICENSE"
 
 # Sparkle, less what this app has no use for: headers, Intel code, and the helpers for sandboxed apps.
